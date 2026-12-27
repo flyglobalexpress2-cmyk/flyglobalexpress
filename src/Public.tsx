@@ -36,10 +36,12 @@ import {
   Headphones,
 } from "lucide-react";
 import {
+  adminSiteUrl,
   api,
   date,
   Field,
   Feedback,
+  isProductionPublicHost,
   Row,
   title,
   useAction,
@@ -253,7 +255,11 @@ export function Layout() {
         <div className="footer-base">
           <span>© {new Date().getFullYear()} {b.name}</span>
           <div className="footer-actions">
-            <Link to="/admin">Staff sign in</Link>
+            {isProductionPublicHost ? (
+              <a href={adminSiteUrl}>Staff sign in</a>
+            ) : (
+              <Link to={adminSiteUrl}>Staff sign in</Link>
+            )}
             <button
               onClick={() => {
                 document

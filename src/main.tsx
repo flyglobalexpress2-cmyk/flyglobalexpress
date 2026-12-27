@@ -7,7 +7,15 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { Ctx, Loading, Row, setToken, useLoad } from "./shared";
+import {
+  Ctx,
+  Loading,
+  Row,
+  isAdminHost,
+  isProductionPublicHost,
+  setToken,
+  useLoad,
+} from "./shared";
 import {
   Contact,
   Faq,
@@ -21,6 +29,20 @@ import {
 const Admin = lazy(() => import("./Admin").then((m) => ({ default: m.Admin })));
 import { Coverage } from "./Coverage";
 import "./style.css";
+function AdminRedirect() {
+  useEffect(() => {
+    window.location.replace(
+      "https://admin.flyglobalexpress.com" +
+        window.location.pathname.replace(/^\/admin/, "") +
+        window.location.search,
+    );
+  }, []);
+  return (
+    <main className="wrap section">
+      <Loading error="Redirecting to office portal…" />
+    </main>
+  );
+}
 function App() {
   const [v, set] = useState(0),
     catalog = useLoad("catalog", v),
@@ -68,36 +90,77 @@ function App() {
       }}
     >
       <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<Home />} />
-          <Route path="zipcode" element={<Coverage />} />
-          <Route path="services" element={<Services />} />
-          <Route path="quote" element={<FormPage key="quote" mode="quote" />} />
-          <Route path="book" element={<FormPage key="book" mode="book" />} />
-          <Route path="track" element={<Track />} />
-          <Route path="faq" element={<Faq />} />
-          <Route path="contact" element={<Contact />} />
-          {["about", "privacy", "terms", "shipping"].map((p) => (
-            <Route key={p} path={p} element={<Info page={p} />} />
-          ))}
-          <Route
-            path="*"
-            element={
-              <section className="wrap section">
-                <h2>Page unavailable</h2>
-                <Link to="/">Go home</Link>
-              </section>
-            }
-          />
-        </Route>
-        <Route
-          path="/admin/:tab?"
-          element={
-            <Suspense fallback={<Loading />}>
-              <Admin />
-            </Suspense>
-          }
-        />
+        {isAdminHost ? (
+          <>
+            <Route
+              path="/admin/:tab?"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <Admin />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/:tab?"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <Admin />
+                </Suspense>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <Suspense fallback={<Loading />}>
+                  <Admin />
+                </Suspense>
+              }
+            />
+          </>
+        ) : (
+          <>
+            <Route element={<Layout />}>
+              <Route index element={<Home />} />
+              <Route path="zipcode" element={<Coverage />} />
+              <Route path="services" element={<Services />} />
+              <Route
+                path="quote"
+                element={<FormPage key="quote" mode="quote" />}
+              />
+              <Route
+                path="book"
+                element={<FormPage key="book" mode="book" />}
+              />
+              <Route path="track" element={<Track />} />
+              <Route path="faq" element={<Faq />} />
+              <Route path="contact" element={<Contact />} />
+              {["about", "privacy", "terms", "shipping"].map((p) => (
+                <Route key={p} path={p} element={<Info page={p} />} />
+              ))}
+              <Route
+                path="*"
+                element={
+                  <section className="wrap section">
+                    <h2>Page unavailable</h2>
+                    <Link to="/">Go home</Link>
+                  </section>
+                }
+              />
+            </Route>
+            <Route
+              path="/admin/:tab?"
+              element={
+                isProductionPublicHost ? (
+                  <AdminRedirect />
+                ) : (
+                  <Suspense fallback={<Loading />}>
+                    <Admin />
+                  </Suspense>
+                )
+              }
+            />
+          </>
+        )}
       </Routes>
       {message && (
         <div className="toast" role="status">

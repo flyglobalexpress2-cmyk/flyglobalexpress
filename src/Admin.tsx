@@ -29,11 +29,14 @@ import {
 } from "lucide-react";
 import {
   api,
+  adminPath,
   date,
   Field,
   Feedback,
+  isAdminHost,
   Loading,
   money,
+  publicSiteUrl,
   Row,
   title,
   useAction,
@@ -114,7 +117,11 @@ export function Admin() {
             button="Sign in"
             save={async (p) => login(await api("login", "POST", p))}
           />
-          <Link to="/">Return to website</Link>
+          {isAdminHost ? (
+            <a href={publicSiteUrl}>Return to website</a>
+          ) : (
+            <Link to="/">Return to website</Link>
+          )}
         </section>
       </div>
     );
@@ -136,15 +143,31 @@ export function Admin() {
   return (
     <div className="office">
       <aside>
-        <Link className="brand" to="/" aria-label={catalog.business.name}>
-          {catalog.business.logo ? (
-            <img src={catalog.business.logo} alt={catalog.business.name} />
-          ) : (
-            <>
-              <Boxes /> {catalog.business.name}
-            </>
-          )}
-        </Link>
+        {isAdminHost ? (
+          <a
+            className="brand"
+            href={publicSiteUrl}
+            aria-label={catalog.business.name}
+          >
+            {catalog.business.logo ? (
+              <img src={catalog.business.logo} alt={catalog.business.name} />
+            ) : (
+              <>
+                <Boxes /> {catalog.business.name}
+              </>
+            )}
+          </a>
+        ) : (
+          <Link className="brand" to="/" aria-label={catalog.business.name}>
+            {catalog.business.logo ? (
+              <img src={catalog.business.logo} alt={catalog.business.name} />
+            ) : (
+              <>
+                <Boxes /> {catalog.business.name}
+              </>
+            )}
+          </Link>
+        )}
         <button
           className="office-menu-toggle"
           aria-controls="office-navigation"
@@ -168,7 +191,7 @@ export function Admin() {
                 key={String(id)}
                 aria-current={id === tab ? "page" : undefined}
                 onClick={() => setMenuOpen(false)}
-                to={"/admin/" + id}
+                to={adminPath(String(id))}
               >
                 <I size={20} />
                 {String(label)}
@@ -205,7 +228,7 @@ export function Admin() {
           ) : menu.some((m) => m[0] === tab) ? (
             <Manage tab={tab} v={v} refresh={refresh} />
           ) : (
-            <Link to="/admin">Overview</Link>
+            <Link to={adminPath()}>Overview</Link>
           )}
         </div>
       </section>
@@ -222,7 +245,7 @@ function Dashboard() {
           <MapPin size={24} />
           <h2>Parcel tracking</h2>
         </div>
-        <Link className="button" to="/admin/shipments">
+        <Link className="button" to={adminPath("shipments")}>
           Manage shipments <ArrowUpRight size={18} />
         </Link>
       </div>

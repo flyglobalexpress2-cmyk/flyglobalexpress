@@ -1,5 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 export type Row = Record<string, any>;
+export const isAdminHost =
+  typeof window !== "undefined" &&
+  window.location.hostname.startsWith("admin.");
+export const isProductionPublicHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "flyglobalexpress.com" ||
+    window.location.hostname === "www.flyglobalexpress.com");
+export const adminPath = (tab?: string) =>
+  isAdminHost ? (tab ? "/" + tab : "/") : tab ? "/admin/" + tab : "/admin";
+export const publicSiteUrl = isAdminHost
+  ? `${window.location.protocol}//${window.location.hostname.replace(/^admin\./, "")}${window.location.port ? ":" + window.location.port : ""}/`
+  : "/";
+export const adminSiteUrl = isProductionPublicHost
+  ? "https://admin.flyglobalexpress.com"
+  : "/admin";
 export const Ctx = createContext<{
   catalog: Row;
   session: Row | null;
