@@ -27,8 +27,16 @@ let token = "";
 export function setToken(value: string) {
   token = value;
 }
+const rawApiUrl = (import.meta.env.VITE_API_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
+export const API_URL = rawApiUrl
+  ? rawApiUrl.endsWith("/api")
+    ? rawApiUrl
+    : rawApiUrl + "/api"
+  : "/api";
 export async function api(url: string, method = "GET", body?: unknown) {
-  const r = await fetch("/api/" + url, {
+  const r = await fetch(API_URL + "/" + url.replace(/^\/+/, ""), {
     method,
     headers: {
       "Content-Type": "application/json",

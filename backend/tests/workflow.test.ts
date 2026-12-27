@@ -14,8 +14,8 @@ test("PostgreSQL courier lifecycle, public privacy and staff permissions", async
   process.env.DATABASE_URL = url.toString();
   process.env.NODE_ENV = "test";
   process.env.JWT_SECRET = randomUUID() + randomUUID();
-  const { app } = await import("../server/index.js"),
-    { db } = await import("../server/core.js");
+  const { app } = await import("../src/index.js"),
+    { db } = await import("../src/core.js");
   const server = app.listen(0, "127.0.0.1");
   await new Promise<void>((r) => server.once("listening", r));
   t.after(async () => {

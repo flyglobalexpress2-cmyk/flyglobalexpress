@@ -5,15 +5,58 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import path from "node:path";
 import { db, secret, auth, admin, quote } from "./core.js";
 import { assert, Problem, route, booking, short } from "./domain.js";
 import { ops, createBooking } from "./operations.js";
 import { config } from "./config.js";
 export const app = express();
 app.disable("x-powered-by");
+const trustProxy = process.env.TRUST_PROXY;
+if (trustProxy !== undefined) {
+  app.set(
+    "trust proxy",
+    /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy === "true",
+  );
+} else if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+const allowedOrigins = new Set(
+  [
+    "https://flyglobalexpress.com",
+    "https://www.flyglobalexpress.com",
+    "https://admin.flyglobalexpress.com",
+    ...(process.env.CORS_ORIGINS || "")
+      .split(",")
+      .map((s) => s.trim().replace(/\/+$/, ""))
+      .filter(Boolean),
+  ],
+);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    );
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Authorization",
+    );
+    res.setHeader("Access-Control-Expose-Headers", "Content-Disposition");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
+  if (req.method === "OPTIONS") {
+    return origin && !allowedOrigins.has(origin)
+      ? res.status(403).end()
+      : res.status(204).end();
+  }
+  next();
+});
 app.use(
   helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
     contentSecurityPolicy: {
       directives: {
         imgSrc: ["'self'", "https:", "data:"],
@@ -257,9 +300,11 @@ app.get("/api/staff/dashboard", async (_q, r) => {
     recent,
   });
 });
+app.get("/", (_q, r) =>
+  r.json({ service: "FlyGlobalExpress API", ok: true }),
+);
 app.use("/api", (_q, r) => r.status(404).json({ error: "Unknown endpoint." }));
-app.use(express.static("dist"));
-app.get("/{*path}", (_q, r) => r.sendFile(path.resolve("dist/index.html")));
+app.use((_q, r) => r.status(404).json({ error: "Not found." }));
 app.use(((e, q, r, n) => {
   if (r.headersSent) return n(e);
   if (e instanceof z.ZodError)
@@ -285,7 +330,9 @@ app.use(((e, q, r, n) => {
           : "Request could not be completed.",
   });
 }) as express.ErrorRequestHandler);
-if (process.env.NODE_ENV !== "test")
-  app.listen(Number(process.env.PORT || 3001), () =>
-    console.log("Courier server ready"),
+if (process.env.NODE_ENV !== "test") {
+  const port = Number(process.env.PORT || 3001);
+  app.listen(port, "0.0.0.0", () =>
+    console.log(`FlyGlobalExpress API ready on port ${port}`),
   );
+}

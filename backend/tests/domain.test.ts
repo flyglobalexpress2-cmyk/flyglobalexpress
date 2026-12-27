@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate, D, next, route } from "../server/domain.js";
+import { calculate, D, next, route } from "../src/domain.js";
 const input = route.parse({
   origin: "Pune",
   originPostal: "411001",

@@ -3,6 +3,7 @@ import { Method, Status } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 import { z } from "zod";
 import { db, quote, tx } from "./core.js";
@@ -253,9 +254,10 @@ ops.get("/receipts/:id", async (req, res) => {
   res.type("pdf").attachment("receipt-" + p.id + ".pdf");
   const doc = new PDFDocument({ margin: 55 });
   doc.pipe(res);
+  const dir = path.dirname(fileURLToPath(import.meta.url));
   const logoPath = [
-    path.resolve("public/images/logo.png"),
-    path.resolve("dist/images/logo.png"),
+    path.resolve(dir, "../assets/logo.png"),
+    path.resolve(process.cwd(), "assets/logo.png"),
   ].find((f) => existsSync(f));
   if (logoPath) {
     doc.image(logoPath, { width: 150 }).moveDown(0.75);

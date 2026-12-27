@@ -1,50 +1,264 @@
 # FlyGlobalExpress
 
-A single-office courier booking, tracking and billing application. The public React website and authenticated office workspace use the same Express API and PostgreSQL records. No carrier or payment gateway credentials are required.
+A single-repository courier booking, tracking, and billing platform split into two independently deployable applications:
 
-## Run locally
+```text
+flyglobalexpress/
+├── frontend/               # React 19 + Vite + Tailwind CSS (public site + admin subdomain UI)
+│   ├── public/
+│   ├── src/
+│   ├── index.html
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   └── .env.example
+├── backend/                # Express 5 + TypeScript + Prisma + PostgreSQL API
+│   ├── assets/logo.png     # Receipt logo for generated PDFs
+│   ├── prisma/             # Schema, migrations, and seed script
+│   ├── src/
+│   ├── tests/
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── .env.example
+├── compose.yaml            # Local PostgreSQL 17 service for development
+├── .gitignore
+└── README.md
+```
 
-Use Node.js 24, npm and PostgreSQL 17 (or Docker Compose).
+- **Public website:** `https://flyglobalexpress.com` (and `https://www.flyglobalexpress.com`)
+- **Back-office portal:** `https://admin.flyglobalexpress.com` (visiting `flyglobalexpress.com/admin` redirects there automatically)
+- **Backend API:** hosted separately (Railway Node.js + Railway PostgreSQL)
 
-1. Copy `.env.example` to `.env`. Set a strong database password in both database settings, a random JWT secret of at least 32 characters, an administrator email, and a unique password of 8–72 characters. Generate secrets locally with `openssl rand -hex 32`. Never commit the environment file.
-2. Run `docker compose up -d --wait db`, or point DATABASE_URL at an existing empty PostgreSQL database. DB_PORT changes the host port in Compose; update the connection URL to match.
-3. Run `npm ci`, `npx prisma generate`, `npm run db:deploy` and `npm run seed`.
-4. Run `npm run dev`. Open http://localhost:5173 and visit /admin to sign in. Vite proxies API requests to port 3001. The production build can instead be served on one port with `npm run build && npm start`.
+---
 
-The seed creates six services and, in development, example INR rates for India and selected international routes. It creates no shipment, tracking event, payment or fictitious customer. Production seeding skips sample rates. Re-running the seed preserves existing users and settings. The generated local development admin credentials for this checkout are in the ignored .env file.
+## 1. Local development
 
-## Office setup and daily use
+Use **Node.js 22+ (24 recommended)**, npm, and PostgreSQL 17 (or Docker Compose).
 
-In Settings enter the business name, HTTPS logo URL, phone, email, office address and international WhatsApp number (digits only). The WhatsApp action appears once configured. Add individual staff accounts. Admins manage partners, rates and settings. Staff can handle customers, enquiries, bookings, tracking and payments. Staff tokens live in page memory and expire after four hours; reloading the browser requires a new login.
+1. **Start local PostgreSQL** (optional if you already have PostgreSQL running):
+   ```bash
+   # Supply a strong local password (or set POSTGRES_PASSWORD in shell / root .env)
+   POSTGRES_PASSWORD=your_local_password DB_PORT=5432 docker compose up -d --wait db
+   ```
+2. **Start the backend** in terminal 1:
+   ```bash
+   cd backend
+   cp .env.example .env
+   # Edit backend/.env with DATABASE_URL, JWT_SECRET (32+ chars), ADMIN_EMAIL, ADMIN_PASSWORD (8-72 chars)
+   npm install
+   npm run db:deploy
+   npm run seed
+   npm run dev
+   ```
+   Backend runs at `http://localhost:3001` (`GET /api/health` → `{"ok":true}`).
+3. **Start the frontend** in terminal 2:
+   ```bash
+   cd frontend
+   cp .env.example .env
+   npm install
+   npm run dev
+   ```
+   Frontend runs at:
+   - Public site: `http://localhost:5173`
+   - Back-office portal (local subdomain test): `http://admin.localhost:5173` (or `http://localhost:5173/admin`)
+   When `VITE_API_URL` is blank in local dev, Vite proxies `/api` to `http://localhost:3001`.
 
-Add each contracted partner, its official HTTPS tracking website and supported services. Publish a rate per service, two-letter destination country, optional origin PIN prefix and optional destination postal prefix. Origin is India. Blank prefixes match all postal codes in the selected scope. Longest destination match wins, followed by longest origin match. The first billing increment costs the base charge; later increments use the additional increment price. Dimensional kg = length × width × height in cm divided by the tariff divisor. Round the larger of actual and dimensional weight up to a whole billing increment. A flat fee is added once. The quote includes freight and fee; enter final retail prices according to the business's tax treatment. No applicable tariff yields an enquiry message.
+---
 
-Review online requests or create a walk-in. Edit pending details, verify the quote, select an existing billing customer or create one on confirmation, and enter the payment received. Zero or partial payment leaves an outstanding balance. Confirming freezes the price and creates the internal tracking number and opening event. Record further payments against the outstanding balance and download printable PDF receipts. Assign a partner, enter the AWB and actual partner charge, then record verified movements. Customers use the internal number on /track and can open the official carrier website with the AWB. Completed shipment history and receipt snapshots are preserved.
+## 2. Frontend installation and build
 
-Dashboard totals include all intake records, and today's bookings use India time. Revenue is cash collected across the four manual payment methods. Shipment gross profit is the confirmed retail charge minus recorded carrier cost; it remains pending until cost entry. Cancellation and return update shipment history. Any related cash reimbursement is handled outside this release.
+```bash
+cd frontend
+npm ci
+```
 
-## Structure and API
+Create `frontend/.env` (or `.env.production`) pointing to your live backend URL (no trailing slash):
+```env
+VITE_API_URL=https://api.flyglobalexpress.com
+```
 
-- src/ contains the public routes, booking wizard, dashboard and management forms. Vite bundles React, Tailwind, Lucide and Recharts.
-- server/domain.ts defines validated booking data, decimal pricing and lifecycle transitions. server/core.ts provides database and access controls. operations.ts owns booking, dispatch, payment and PDF operations. config.ts owns administrative configuration. index.ts serves the API and built website.
-- prisma/schema.prisma and migrations/ define users, customers, shipments (including pending requests), tracking events, partners and services, rate cards, payments, enquiries and settings. Booking details and issued receipt details are historical snapshots. Rates, charges and payments use database decimals.
-- Public API: GET /api/catalog, GET /api/health, POST /api/quote, /api/bookings, /api/track, /api/enquiries and /api/login.
-- Staff API under /api/staff: dashboard, bookings, customers, partners, enquiries, receipts/:id. Bookings support edit, confirm, reject, assignment, events and payments.
-- Admin API under /api/admin: partners, rates, users and settings. Protected requests require Authorization: Bearer followed by the staff token. Tracking responses expose only route cities, service, dates, approved public locations and carrier details.
+Build the production static bundle into `frontend/dist/`:
+```bash
+npm run build
+```
 
-## Verification
+Preview the production build locally:
+```bash
+npm run preview
+```
 
-Create a separate database whose name ends in _test. Set TEST_DATABASE_URL in .env, migrate that database, and run the suite:
+> **Note:** `VITE_API_URL` is baked into the static bundle at build time by Vite. Never put database URLs, JWT secrets, or admin passwords in `frontend/.env`.
 
-    docker compose exec db createdb -U courier courier_test
-    node --env-file=.env --input-type=module -e "import {execFileSync} from 'node:child_process'; execFileSync('npx',['prisma','migrate','deploy'],{env:{...process.env,DATABASE_URL:process.env.TEST_DATABASE_URL},stdio:'inherit'})"
-    npm test
-    npm run build
+---
 
-The integration test starts an ephemeral HTTP server and creates uniquely named fixtures in the test database. It exercises real PostgreSQL writes, roles, rate snapshots, duplicate submissions, overpayment protection, dispatch rules, public tracking, PDF downloads and dashboard aggregation. Test records stay in the disposable database.
+## 3. Backend installation and startup
 
-## Deployment
+```bash
+cd backend
+npm ci
+npm run build
+npm run db:deploy
+NODE_ENV=production npm start
+```
 
-Build the frontend and server with npm run build, apply migrations with npm run db:deploy and run NODE_ENV=production npm start. For a container, build with docker build -t flyglobalexpress . and supply production environment variables at runtime. Use a database reachable from the container. Run migrations and initial seeding as one-off release commands. Store secrets in the deployment environment, expose the application through HTTPS, and keep the database private. Configure trusted proxy hops for the actual reverse proxy topology before relying on per-client rate limits. Use persistent PostgreSQL storage, backups and a restore rehearsal. Replace example rates, review policy text in src/Public.tsx, confirm contact details and verify carrier agreements before accepting live bookings.
+Available backend scripts (`backend/package.json`):
+- `npm run dev` — run API with `tsx watch src/index.ts`
+- `npm run build` — `prisma generate && tsc -p tsconfig.json` (outputs to `backend/dist/`)
+- `npm start` — `node dist/index.js`
+- `npm run db:deploy` — apply Prisma migrations (`prisma migrate deploy`)
+- `npm run db:deploy:start` — apply migrations and start the API server
+- `npm run seed` — create initial admin user and courier services (skips sample rates when `NODE_ENV=production`)
+- `npm run test:domain` — run unit tests for pricing/state transitions (no DB needed)
+- `npm test` — run full integration tests (requires `TEST_DATABASE_URL` ending in `_test`)
 
-Homepage freight photograph is served locally from public/terminal.jpg (Unsplash image 1494412519320-aa613dfb7738). Public reference workflows reviewed: manvicourier.com and americanlogistics.in.
+### CORS & security
+`backend/src/index.ts` enforces an explicit CORS allowlist:
+- `https://flyglobalexpress.com`
+- `https://www.flyglobalexpress.com`
+- `https://admin.flyglobalexpress.com`
+- Plus any extra comma-separated origins in `CORS_ORIGINS` (e.g. `http://localhost:5173,http://admin.localhost:5173` for local dev).
+
+The server binds to `0.0.0.0` on `process.env.PORT` (default `3001`), sets `trust proxy` via `TRUST_PROXY` (default `1` in production for accurate rate limiting behind Railway), and serves no frontend static files.
+
+---
+
+## 4. Railway backend deployment
+
+1. Create a new project in **Railway** and connect your GitHub repo (`flyglobalexpress2-cmyk/flyglobalexpress`).
+2. Add a **Service from GitHub Repo**.
+3. Open **Settings → General → Root Directory** and set it to:
+   ```text
+   backend
+   ```
+4. Railway will detect `backend/Dockerfile` automatically (it installs OpenSSL, runs `npm ci && npm run build`, and starts with `npx prisma migrate deploy && node dist/index.js`).
+   - If you use Railpack/Nixpacks instead of Docker, set:
+     - Build Command: `npm run build`
+     - Start Command: `npm run db:deploy:start`
+5. Set **Healthcheck Path** to `/api/health`.
+6. Add all required backend environment variables (see Section 8).
+7. Generate a Railway public domain (or attach your custom domain `api.flyglobalexpress.com` under **Settings → Networking**).
+8. After the first successful deploy, run the initial seed once from the Railway service shell (or locally with `DATABASE_URL` set to Railway's public DB URL):
+   ```bash
+   NODE_ENV=production npm run seed
+   ```
+
+---
+
+## 5. Railway PostgreSQL configuration
+
+1. Inside the same **Railway project**, click **+ New → Database → Add PostgreSQL**.
+2. Wait for the PostgreSQL service to become healthy.
+3. In your **backend service → Variables**, link `DATABASE_URL` using Railway's reference variable:
+   ```env
+   DATABASE_URL=${{Postgres.DATABASE_URL}}
+   ```
+4. Prisma migrations in `backend/prisma/migrations/` are applied automatically on startup by `npx prisma migrate deploy`.
+   - **Never** run `prisma migrate reset` or `prisma db push --force-reset` against production data.
+   - Use Railway's database backups tab (or `pg_dump`) for regular backups.
+
+---
+
+## 6. Termux frontend deployment
+
+Run the built frontend inside Ubuntu (`proot-distro`) on Termux:
+
+1. **In Termux:**
+   ```bash
+   pkg update && pkg upgrade -y
+   pkg install proot-distro -y
+   termux-wake-lock
+   proot-distro install ubuntu
+   proot-distro login ubuntu
+   ```
+2. **Inside Ubuntu, install Node.js, git, and a lightweight static server:**
+   ```bash
+   apt update && apt upgrade -y
+   apt install -y curl git
+   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+   apt install -y nodejs
+   npm install -g pm2 serve
+   ```
+3. **Clone, configure, and build `frontend/`:**
+   ```bash
+   git clone https://github.com/flyglobalexpress2-cmyk/flyglobalexpress.git
+   cd flyglobalexpress/frontend
+   npm ci
+   echo "VITE_API_URL=https://api.flyglobalexpress.com" > .env
+   npm run build
+   ```
+4. **Serve `frontend/dist/` as a SPA with `pm2`:**
+   ```bash
+   pm2 start "serve -s dist -l 4173" --name flyglobalexpress-web
+   pm2 save
+   ```
+   Verify locally: `curl -I http://127.0.0.1:4173` → `HTTP 200`.
+
+5. **Keep Termux alive:** disable Android battery optimization for Termux (**Settings → Apps → Termux → Battery → Unrestricted**) and keep the phone plugged in on stable Wi-Fi.
+
+To update after pushing changes to GitHub:
+```bash
+cd ~/flyglobalexpress && git pull
+cd frontend && npm ci && npm run build
+pm2 restart flyglobalexpress-web
+```
+
+---
+
+## 7. Cloudflare Tunnel configuration
+
+1. Add `flyglobalexpress.com` to a free **Cloudflare** account and point your domain registrar's (GoDaddy) custom nameservers to the two Cloudflare nameservers.
+2. In **Cloudflare Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**.
+3. Install `cloudflared` inside Ubuntu (ARM64):
+   ```bash
+   curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64.deb -o cloudflared.deb
+   dpkg -i cloudflared.deb
+   pm2 start "cloudflared tunnel run --token YOUR_TUNNEL_TOKEN" --name cloudflared
+   pm2 save
+   ```
+4. Under **Public Hostnames**, route all three frontend domains to the Termux static server (`http://127.0.0.1:4173`):
+   - `flyglobalexpress.com` → `http://127.0.0.1:4173`
+   - `www.flyglobalexpress.com` → `http://127.0.0.1:4173`
+   - `admin.flyglobalexpress.com` → `http://127.0.0.1:4173`
+5. In Cloudflare **DNS**, point your API subdomain (e.g., `api.flyglobalexpress.com`) to your Railway backend service via the CNAME target Railway displays in **Settings → Networking**.
+6. Set `VITE_API_URL=https://api.flyglobalexpress.com` in `frontend/.env` and rebuild `frontend/` (`npm run build && pm2 restart flyglobalexpress-web`).
+
+*(Optional: add a Cloudflare Access policy on `admin.flyglobalexpress.com` for an extra login gate before the back-office portal.)*
+
+---
+
+## 8. Environment variables
+
+### Frontend (`frontend/.env.example`)
+| Variable | Required | Description |
+| --- | --- | --- |
+| `VITE_API_URL` | Production | Public backend API base URL, e.g. `https://api.flyglobalexpress.com` (no trailing slash). Leave blank locally to use Vite's `/api` proxy. |
+| `VITE_DEV_PROXY_TARGET` | No | Local Vite dev proxy target override (default: `http://localhost:3001`). |
+
+### Backend (`backend/.env.example`)
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection URL (provided by Railway PostgreSQL). |
+| `JWT_SECRET` | Yes | Random signing secret, minimum 32 characters (`openssl rand -hex 32`). |
+| `ADMIN_EMAIL` | Seed | Initial administrator email for `npm run seed`. |
+| `ADMIN_PASSWORD` | Seed | Initial administrator password (8–72 characters) for `npm run seed`. |
+| `PORT` | No | HTTP port to bind on `0.0.0.0` (default `3001`; Railway injects automatically). |
+| `NODE_ENV` | Prod | Set to `production` on Railway. |
+| `CORS_ORIGINS` | No | Optional comma-separated extra allowed origins (e.g. `http://localhost:5173,http://admin.localhost:5173`). Production domains are always allowed. |
+| `TRUST_PROXY` | No | Reverse-proxy hop count for rate limiting (defaults to `1` in production). |
+| `TEST_DATABASE_URL` | Tests | Separate disposable PostgreSQL database URL ending in `_test`. |
+
+Never commit `.env`, `.env.*` (other than `.env.example`), passwords, JWT secrets, or tunnel tokens.
+
+---
+
+## Verification checklist
+
+- `cd frontend && npm ci && npm run build` passes cleanly
+- `cd backend && npm ci && npm run build` passes cleanly
+- `cd backend && npm run test:domain` passes
+- `GET /api/health` returns `{"ok":true}`
+- CORS preflight (`OPTIONS`) allows `https://flyglobalexpress.com`, `https://www.flyglobalexpress.com`, and `https://admin.flyglobalexpress.com` and blocks unknown origins
+- `POST /api/login` returns a JWT accepted by `/api/staff/dashboard`
+- Public site renders at `/`; `admin.flyglobalexpress.com` renders the office sign-in directly; `flyglobalexpress.com/admin` redirects to `https://admin.flyglobalexpress.com`

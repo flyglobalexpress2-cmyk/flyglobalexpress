@@ -5,10 +5,15 @@ node_modules/
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
 # Production builds
 dist/
 dist-server/
+frontend/dist/
+backend/dist/
 
 # Logs & OS files
 *.log
