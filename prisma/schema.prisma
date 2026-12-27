@@ -1,0 +1,182 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+enum Review {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Status {
+  BOOKED
+  DISPATCHED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  DELIVERY_FAILED
+  RETURNED
+  CANCELLED
+}
+
+enum Method {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+}
+
+model User {
+  id       String          @id @default(uuid())
+  email    String          @unique
+  name     String
+  hash     String
+  role     Role
+  active   Boolean         @default(true)
+  events   TrackingEvent[]
+  payments Payment[]
+}
+
+model Customer {
+  id        String     @id @default(uuid())
+  name      String
+  phone     String
+  address   String
+  shipments Shipment[]
+
+  @@index([phone])
+}
+
+model PostalCoverage {
+  country   String
+  postal    String
+  serviceId String
+  service   CourierService @relation(fields: [serviceId], references: [id])
+  available Boolean
+
+  @@id([country, postal, serviceId])
+}
+
+model CourierService {
+  coverage    PostalCoverage[]
+  id          String           @id @default(uuid())
+  name        String           @unique
+  description String
+  rates       RateCard[]
+  shipments   Shipment[]
+  partners    CourierPartner[]
+}
+
+model CourierPartner {
+  id          String           @id @default(uuid())
+  name        String           @unique
+  contact     String
+  trackingUrl String
+  active      Boolean          @default(true)
+  services    CourierService[]
+  shipments   Shipment[]
+}
+
+model RateCard {
+  id           String         @id @default(uuid())
+  serviceId    String
+  service      CourierService @relation(fields: [serviceId], references: [id])
+  country      String
+  originPrefix String         @default("")
+  prefix       String         @default("")
+  divisor      Decimal        @db.Decimal(12, 3)
+  step         Decimal        @db.Decimal(10, 3)
+  base         Decimal        @db.Decimal(12, 2)
+  extra        Decimal        @db.Decimal(12, 2)
+  fee          Decimal        @db.Decimal(12, 2)
+  active       Boolean        @default(true)
+
+  @@unique([serviceId, country, originPrefix, prefix])
+}
+
+model Shipment {
+  id          String          @id @default(uuid())
+  requestKey  String          @unique
+  source      String
+  review      Review          @default(PENDING)
+  status      Status?
+  tracking    String?         @unique
+  customerId  String?
+  customer    Customer?       @relation(fields: [customerId], references: [id])
+  serviceId   String
+  service     CourierService  @relation(fields: [serviceId], references: [id])
+  partnerId   String?
+  partner     CourierPartner? @relation(fields: [partnerId], references: [id])
+  awb         String?
+  details     Json
+  price       Decimal?        @db.Decimal(12, 2)
+  snapshot    Json?
+  cost        Decimal?        @db.Decimal(12, 2)
+  eta         DateTime?
+  createdAt   DateTime        @default(now())
+  confirmedAt DateTime?
+  updatedAt   DateTime        @updatedAt
+  events      TrackingEvent[]
+  payments    Payment[]
+
+  @@unique([partnerId, awb])
+  @@index([review, createdAt])
+  @@index([status])
+}
+
+model TrackingEvent {
+  id          String   @id @default(uuid())
+  shipmentId  String
+  shipment    Shipment @relation(fields: [shipmentId], references: [id])
+  status      Status
+  description String   @default("")
+  location    String
+  actorId     String
+  actor       User     @relation(fields: [actorId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([shipmentId, createdAt])
+}
+
+model Payment {
+  id         String   @id @default(uuid())
+  key        String   @unique
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id])
+  amount     Decimal  @db.Decimal(12, 2)
+  method     Method
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id])
+  receipt    Json
+  createdAt  DateTime @default(now())
+
+  @@index([shipmentId])
+}
+
+model Enquiry {
+  id        String   @id @default(uuid())
+  name      String
+  contact   String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model BusinessSettings {
+  id       Int    @id @default(1)
+  name     String @default("FlyGlobalExpress")
+  phone    String @default("")
+  email    String @default("")
+  address  String @default("")
+  whatsapp String @default("")
+  logo     String @default("/images/logo.png")
+}

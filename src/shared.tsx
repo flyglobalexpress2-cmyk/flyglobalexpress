@@ -1,0 +1,150 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+export type Row = Record<string, any>;
+export const Ctx = createContext<{
+  catalog: Row;
+  session: Row | null;
+  login: (s: Row | null) => void;
+  notify: (s: string) => void;
+  reload: () => void;
+}>({} as any);
+export const useOffice = () => useContext(Ctx);
+let token = "";
+export function setToken(value: string) {
+  token = value;
+}
+export async function api(url: string, method = "GET", body?: unknown) {
+  const r = await fetch("/api/" + url, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!r.ok) {
+    if (r.status === 401 && token) window.dispatchEvent(new Event("expired"));
+    throw Error(
+      (await r.json().catch(() => ({}))).error || "The server is unavailable.",
+    );
+  }
+  return r.headers.get("Content-Type")?.includes("pdf") ? r.blob() : r.json();
+}
+export function useLoad(url: string, version = 0) {
+  const [data, set] = useState<any>(null),
+    [error, fail] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    set(null);
+    fail("");
+    api(url)
+      .then((x) => mounted && set(x))
+      .catch((e) => mounted && fail(e.message));
+    return () => {
+      mounted = false;
+    };
+  }, [url, version]);
+  return { data, error };
+}
+export const title = (s: string) =>
+  s
+    ?.replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+export const money = (s: unknown) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(
+    Number(s || 0),
+  );
+export const date = (s: string) =>
+  new Date(s).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
+export function Field({
+  label,
+  name,
+  type = "text",
+  value,
+  change,
+  required = true,
+  options,
+  placeholder,
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  value: any;
+  change: (n: string, v: string) => void;
+  required?: boolean;
+  options?: [string, string][];
+  placeholder?: string;
+}) {
+  const props = {
+    name,
+    value: value ?? "",
+    required,
+    onChange: (
+      e: React.ChangeEvent<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >,
+    ) => change(name, e.target.value),
+  };
+  return (
+    <label>
+      {label}
+      {options ? (
+        <select {...props}>
+          <option value="">Select…</option>
+          {options.map(([v, t]) => (
+            <option key={v} value={v}>
+              {t}
+            </option>
+          ))}
+        </select>
+      ) : type === "textarea" ? (
+        <textarea {...props} />
+      ) : (
+        <input
+          {...props}
+          type={type}
+          step={type === "number" ? "any" : undefined}
+          min={type === "number" ? 0 : undefined}
+          placeholder={placeholder}
+        />
+      )}
+    </label>
+  );
+}
+export function Feedback({ error }: { error: string }) {
+  return error ? (
+    <p role="alert" className="error">
+      {error}
+    </p>
+  ) : null;
+}
+export function Loading({ error = "" }: { error?: string }) {
+  return (
+    <p role="status" className="status">
+      {error || "Loading…"}
+    </p>
+  );
+}
+export function useAction() {
+  const [error, fail] = useState(""),
+    [busy, set] = useState(false);
+  const lock = React.useRef(false);
+  return {
+    error,
+    busy,
+    run: async (fn: () => Promise<void>) => {
+      if (lock.current) return;
+      lock.current = true;
+      set(true);
+      fail("");
+      try {
+        await fn();
+      } catch (e) {
+        fail((e as Error).message);
+      } finally {
+        lock.current = false;
+        set(false);
+      }
+    },
+  };
+}
