@@ -12,9 +12,6 @@ export const adminPath = (tab?: string) =>
 export const publicSiteUrl = isAdminHost
   ? `${window.location.protocol}//${window.location.hostname.replace(/^admin\./, "")}${window.location.port ? ":" + window.location.port : ""}/`
   : "/";
-export const adminSiteUrl = isProductionPublicHost
-  ? "https://admin.flyglobalexpress.com"
-  : "/admin";
 export const Ctx = createContext<{
   catalog: Row;
   session: Row | null;
