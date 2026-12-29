@@ -1248,10 +1248,39 @@ footer a:hover {
 .top-contact-bar a:hover {
   color: #ffcf80;
 }
+.top-contact-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.top-contact-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #cbd7ea;
+  min-width: 0;
+  max-width: 380px;
+  white-space: nowrap;
+}
+.top-contact-address svg {
+  color: var(--amber);
+  flex: none;
+}
+.top-contact-address span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .top-contact-wa {
   color: #ffd17d !important;
   font-weight: 650;
   flex: none;
+}
+@media (max-width: 900px) {
+  .top-contact-address {
+    display: none;
+  }
 }
 .footer-address {
   margin: 14px 0 12px;

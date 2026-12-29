@@ -169,7 +169,7 @@ export function Layout() {
     {
       catalog: { business: b },
     } = useOffice();
-  const hasTopbar = Boolean(b.phone || b.email || b.whatsapp);
+  const hasTopbar = Boolean(b.phone || b.email || b.address || b.whatsapp);
   return (
     <div className={hasTopbar ? "public-site has-topbar" : "public-site"}>
       <header className="public-header">
@@ -188,16 +188,23 @@ export function Layout() {
                   </a>
                 )}
               </div>
-              {b.whatsapp && (
-                <a
-                  className="top-contact-wa"
-                  href={"https://wa.me/" + b.whatsapp}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <MessageCircle size={13} /> WhatsApp
-                </a>
-              )}
+              <div className="top-contact-right">
+                {b.address && (
+                  <span className="top-contact-address" title={b.address}>
+                    <MapPin size={13} /> <span>{b.address}</span>
+                  </span>
+                )}
+                {b.whatsapp && (
+                  <a
+                    className="top-contact-wa"
+                    href={"https://wa.me/" + b.whatsapp}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle size={13} /> WhatsApp
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         )}
