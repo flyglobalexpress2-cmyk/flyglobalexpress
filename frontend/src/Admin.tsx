@@ -75,9 +75,15 @@ function Form({
             key={n}
             name={n}
             label={l}
-            type={t === "optional" ? "text" : t}
+            type={
+              t === "optional"
+                ? "text"
+                : t === "optional-password"
+                  ? "password"
+                  : t
+            }
             options={o}
-            required={t !== "optional"}
+            required={t !== "optional" && t !== "optional-password"}
             value={p[n]}
             change={(n, v) => set({ ...p, [n]: v })}
           />
@@ -122,6 +128,10 @@ export function Admin() {
           ) : (
             <Link to="/">Return to website</Link>
           )}
+          <small className="login-copy">
+            © {new Date().getFullYear()} {catalog.business.name}. All rights
+            reserved.
+          </small>
         </section>
       </div>
     );
@@ -611,8 +621,13 @@ function Detail({
                 parcel.
               </p>
               <Form
-                initial={{ amount: q.total, method: "CASH" }}
+                initial={{ amount: q.total, method: "CASH", tracking: "" }}
                 spec={[
+                  [
+                    "tracking",
+                    "Tracking number (optional — leave blank to auto-generate)",
+                    "optional",
+                  ],
                   ["amount", "Payment now (zero for unpaid)", "number"],
                   ["method", "Payment method", "select", methods],
                   [
@@ -629,6 +644,7 @@ function Detail({
                 save={(p) =>
                   post("confirm", {
                     total: q.total,
+                    tracking: p.tracking?.trim() || undefined,
                     customerId: p.customerId || undefined,
                     payment:
                       Number(p.amount) > 0
@@ -658,6 +674,18 @@ function Detail({
               ? "pending"
               : money(Number(s.price) - Number(s.cost))}
           </p>
+          <details>
+            <summary>Update tracking number ({s.tracking || "not set"})</summary>
+            <Form
+              key={s.tracking || "empty"}
+              initial={{ tracking: s.tracking || "" }}
+              spec={[["tracking", "Internal tracking number"]]}
+              button="Save tracking number"
+              save={(p) =>
+                post("tracking", { tracking: p.tracking.trim() }, "PUT")
+              }
+            />
+          </details>
           {s.status === "BOOKED" && (
             <details>
               <summary>Assign carrier and enter costs</summary>
@@ -761,7 +789,7 @@ function Manage({
   v: number;
   refresh: () => void;
 }) {
-  const { catalog, reload, notify } = useOffice(),
+  const { catalog, reload, notify, session, login } = useOffice(),
     url =
       tab === "settings"
         ? "admin/users"
@@ -770,6 +798,9 @@ function Manage({
           : "staff/" + tab,
     { data, error } = useLoad(url, v),
     [id, set] = useState(""),
+    [editingUserId, setEditingUserId] = useState(""),
+    [toggleBusyId, setToggleBusyId] = useState(""),
+    [toggleError, setToggleError] = useState(""),
     [search, find] = useState("");
   const changed = () => {
     refresh();
@@ -790,6 +821,10 @@ function Manage({
       <>
         <section className="panel">
           <h2>Business profile</h2>
+          <p className="panel-hint">
+            Changes saved here automatically update the website top contact bar,
+            Contact page, footer, and generated PDF receipts.
+          </p>
           <Form
             initial={catalog.business}
             spec={[
@@ -798,7 +833,11 @@ function Manage({
               ["phone", "Office phone", "optional"],
               ["email", "Contact email", "optional"],
               ["address", "Office address", "optional"],
-              ["whatsapp", "WhatsApp number with country code", "optional"],
+              [
+                "whatsapp",
+                "WhatsApp number (digits only with country code, e.g. 919876543210)",
+                "optional",
+              ],
             ]}
             save={async (p) => {
               await api("admin/settings", "PUT", p);
@@ -807,31 +846,184 @@ function Manage({
           />
         </section>
         <section className="panel">
-          <h2>Staff accounts</h2>
-          {data.map((r: Row) => (
-            <div key={r.id}>
-              {r.name} · {r.email} · {r.role}{" "}
-              {r.role === "STAFF" && (
-                <Form
-                  spec={[]}
-                  button={r.active ? "Deactivate" : "Activate"}
-                  save={async () => {
-                    await api("admin/users/" + r.id, "PUT", {
-                      active: !r.active,
-                    });
-                    changed();
-                  }}
-                />
-              )}
-            </div>
-          ))}
-          <h3>Add staff</h3>
+          <h2>Manage accounts & passwords</h2>
+          <p className="panel-hint">
+            Only administrators can edit profiles, change passwords, or
+            activate/deactivate staff accounts.
+          </p>
+          <Feedback error={toggleError} />
+          <div className="account-list">
+            {data.map((r: Row) => {
+              const isSelf = session?.id
+                ? r.id === session.id
+                : r.role === "ADMIN" && r.name === session?.name;
+              const canManage = r.role === "STAFF" || isSelf;
+              const isEditing = editingUserId === r.id;
+              return (
+                <article
+                  className={
+                    r.active ? "account-card" : "account-card inactive"
+                  }
+                  key={r.id}
+                >
+                  <div className="account-row">
+                    <div className="account-meta">
+                      <div className="account-title">
+                        <strong>{r.name}</strong>
+                        <span className="account-badge role">{r.role}</span>
+                        <span
+                          className={
+                            r.active
+                              ? "account-badge active"
+                              : "account-badge off"
+                          }
+                        >
+                          {r.active ? "Active" : "Deactivated"}
+                        </span>
+                        {isSelf && (
+                          <span className="account-badge self">You</span>
+                        )}
+                      </div>
+                      <small>{r.email}</small>
+                    </div>
+                    {canManage && (
+                      <div className="account-actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            setToggleError("");
+                            setEditingUserId(isEditing ? "" : r.id);
+                          }}
+                        >
+                          {isEditing ? "Cancel" : "Edit profile / password"}
+                        </button>
+                        {r.role === "STAFF" && (
+                          <>
+                            <button
+                              type="button"
+                              className={
+                                r.active ? "danger-outline" : "secondary"
+                              }
+                              disabled={toggleBusyId === r.id}
+                              onClick={async () => {
+                                const actionLabel = r.active
+                                  ? "Deactivate"
+                                  : "Activate";
+                                const msg = r.active
+                                  ? `${actionLabel} "${r.name}" (${r.email})?\n\nThey will no longer be able to sign in.`
+                                  : `${actionLabel} "${r.name}" (${r.email})?\n\nThey will be able to sign in again.`;
+                                if (!window.confirm(msg)) return;
+                                setToggleError("");
+                                setToggleBusyId(r.id);
+                                try {
+                                  await api("admin/users/" + r.id, "PUT", {
+                                    active: !r.active,
+                                  });
+                                  notify(
+                                    `${r.name} ${r.active ? "deactivated" : "activated"}`,
+                                  );
+                                  refresh();
+                                } catch (e) {
+                                  setToggleError((e as Error).message);
+                                } finally {
+                                  setToggleBusyId("");
+                                }
+                              }}
+                            >
+                              {toggleBusyId === r.id
+                                ? "Saving…"
+                                : r.active
+                                  ? `Deactivate ${r.name}`
+                                  : `Activate ${r.name}`}
+                            </button>
+                            <button
+                              type="button"
+                              className="danger-outline"
+                              disabled={toggleBusyId === r.id}
+                              onClick={async () => {
+                                if (
+                                  !window.confirm(
+                                    `Permanently delete staff account "${r.name}" (${r.email})?\n\nThis cannot be undone. Accounts with shipment or payment history should be deactivated instead.`,
+                                  )
+                                )
+                                  return;
+                                setToggleError("");
+                                setToggleBusyId(r.id);
+                                try {
+                                  await api("admin/users/" + r.id, "DELETE");
+                                  if (editingUserId === r.id)
+                                    setEditingUserId("");
+                                  notify(`Deleted ${r.name}`);
+                                  refresh();
+                                } catch (e) {
+                                  setToggleError((e as Error).message);
+                                } finally {
+                                  setToggleBusyId("");
+                                }
+                              }}
+                            >
+                              Delete
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {isEditing && (
+                    <div className="account-editor">
+                      <Form
+                        key={r.id + "-" + r.name + "-" + r.email}
+                        initial={{ name: r.name, email: r.email, password: "" }}
+                        button="Save profile"
+                        spec={[
+                          ["name", "Full name"],
+                          ["email", "Email address", "email"],
+                          [
+                            "password",
+                            "New password (8+ characters — leave blank to keep current)",
+                            "optional-password",
+                          ],
+                        ]}
+                        save={async (p) => {
+                          const payload: Row = {
+                            name: p.name.trim(),
+                            email: p.email.trim(),
+                          };
+                          if (p.password?.trim()) {
+                            payload.password = p.password;
+                          }
+                          const updated = await api(
+                            "admin/users/" + r.id,
+                            "PUT",
+                            payload,
+                          );
+                          if (isSelf && session) {
+                            login({ ...session, name: updated.name });
+                          }
+                          setEditingUserId("");
+                          notify(
+                            payload.password
+                              ? `Profile and password updated for ${updated.name}`
+                              : `Profile updated for ${updated.name}`,
+                          );
+                          refresh();
+                        }}
+                      />
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+          <h3>Add staff account</h3>
           <Form
             spec={[
               ["name", "Name"],
               ["email", "Email", "email"],
               ["password", "Initial password (8+ characters)", "password"],
             ]}
+            button="Create staff account"
             save={async (p) => {
               await api("admin/users", "POST", p);
               changed();

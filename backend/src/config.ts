@@ -101,14 +101,84 @@ config.post("/users", async (q, r) => {
   );
 });
 config.put("/users/:id", async (q, r) => {
-  const { active } = z.object({ active: z.boolean() }).parse(q.body);
+  const p = z
+    .object({
+      active: z.boolean().optional(),
+      name: short.optional(),
+      email: z.string().trim().email().toLowerCase().optional(),
+      password: z.string().min(8).max(72).optional(),
+    })
+    .refine(
+      (v) =>
+        v.active !== undefined ||
+        v.name !== undefined ||
+        v.email !== undefined ||
+        v.password !== undefined,
+      "No account changes provided.",
+    )
+    .parse(q.body);
   const user = await db.user.findUniqueOrThrow({ where: { id: q.params.id } });
-  assert(user.role === "STAFF", 403, "Only staff can be deactivated here.");
+  const isSelf = user.id === r.locals.user.id;
+  assert(
+    user.role === "STAFF" || isSelf,
+    403,
+    "You can only manage staff accounts and your own profile.",
+  );
+  if (p.active !== undefined) {
+    assert(
+      !(isSelf && !p.active),
+      422,
+      "You cannot deactivate your own account.",
+    );
+    assert(
+      user.role === "STAFF",
+      403,
+      "Only staff accounts can be activated or deactivated here.",
+    );
+  }
+  if (p.email && p.email !== user.email) {
+    const dup = await db.user.findFirst({
+      where: { email: p.email, id: { not: user.id } },
+      select: { id: true },
+    });
+    assert(!dup, 409, "That email is already used by another account.");
+  }
+  const data: {
+    active?: boolean;
+    name?: string;
+    email?: string;
+    hash?: string;
+  } = {};
+  if (p.active !== undefined) data.active = p.active;
+  if (p.name !== undefined) data.name = p.name;
+  if (p.email !== undefined) data.email = p.email;
+  if (p.password !== undefined) data.hash = await bcrypt.hash(p.password, 12);
   r.json(
     await db.user.update({
       where: { id: user.id },
-      data: { active },
+      data,
       select: safe,
     }),
   );
+});
+config.delete("/users/:id", async (q, r) => {
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: q.params.id },
+    include: {
+      _count: { select: { events: true, payments: true } },
+    },
+  });
+  assert(
+    user.id !== r.locals.user.id,
+    422,
+    "You cannot delete your own account.",
+  );
+  assert(user.role === "STAFF", 403, "Only staff accounts can be deleted.");
+  assert(
+    user._count.events === 0 && user._count.payments === 0,
+    409,
+    "This staff account has recorded tracking updates or payments and cannot be deleted. Deactivate it instead to revoke access while keeping history intact.",
+  );
+  await db.user.delete({ where: { id: user.id } });
+  r.json({ ok: true, id: user.id });
 });

@@ -14,6 +14,20 @@ const pay = z.object({
   method: z.nativeEnum(Method),
   key: z.string().uuid(),
 });
+const trackingNumber = z
+  .string()
+  .trim()
+  .transform((v) => v.toUpperCase())
+  .pipe(
+    z
+      .string()
+      .min(3, "Tracking number must be at least 3 characters.")
+      .max(40, "Tracking number must be at most 40 characters.")
+      .regex(
+        /^[A-Z0-9][A-Z0-9-]*[A-Z0-9]$/,
+        "Use only letters, numbers, and hyphens.",
+      ),
+  );
 export async function createBooking(raw: unknown, source: string) {
   const p = booking.extend({ key: z.string().uuid() }).parse(raw);
   const { key, ...details } = p;
@@ -63,6 +77,7 @@ ops.post("/bookings/:id/confirm", async (req, res) => {
       total: amount,
       payment: pay.optional(),
       customerId: short.optional(),
+      tracking: trackingNumber.optional(),
     })
     .parse(req.body);
   res.json(
@@ -71,6 +86,17 @@ ops.post("/bookings/:id/confirm", async (req, res) => {
         where: { id: req.params.id },
       });
       assert(s.review === "PENDING", 409, "Request already reviewed.");
+      if (input.tracking) {
+        const dup = await t.shipment.findUnique({
+          where: { tracking: input.tracking },
+          select: { id: true },
+        });
+        assert(
+          !dup,
+          409,
+          "That tracking number is already used by another shipment.",
+        );
+      }
       const p = booking.parse(s.details),
         price = await quote(p, t);
       assert(
@@ -92,7 +118,8 @@ ops.post("/bookings/:id/confirm", async (req, res) => {
       const shipment = await t.shipment.update({
         where: { id: s.id },
         data: {
-          tracking: "FG" + randomBytes(16).toString("hex").toUpperCase(),
+          tracking:
+            input.tracking || "FG" + randomBytes(16).toString("hex").toUpperCase(),
           status: "BOOKED",
           review: "APPROVED",
           confirmedAt: new Date(),
@@ -176,6 +203,34 @@ ops.post("/bookings/:id/payments", async (req, res) =>
     ),
   ),
 );
+ops.put("/bookings/:id/tracking", async (req, res) => {
+  const { tracking } = z.object({ tracking: trackingNumber }).parse(req.body);
+  res.json(
+    await tx(async (t) => {
+      const s = await t.shipment.findUniqueOrThrow({
+        where: { id: req.params.id },
+      });
+      assert(
+        s.review === "APPROVED",
+        409,
+        "Confirm the booking before updating its tracking number.",
+      );
+      const dup = await t.shipment.findFirst({
+        where: { tracking, id: { not: s.id } },
+        select: { id: true },
+      });
+      assert(
+        !dup,
+        409,
+        "That tracking number is already used by another shipment.",
+      );
+      return t.shipment.update({
+        where: { id: s.id },
+        data: { tracking },
+      });
+    }),
+  );
+});
 ops.put("/bookings/:id/assignment", async (req, res) => {
   const p = z
     .object({

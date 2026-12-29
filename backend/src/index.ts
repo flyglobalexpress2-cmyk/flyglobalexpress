@@ -221,6 +221,7 @@ app.post("/api/login", limit(6), async (q, r) => {
       algorithm: "HS256",
       expiresIn: "4h",
     }),
+    id: u!.id,
     name: u!.name,
     role: u!.role,
   });

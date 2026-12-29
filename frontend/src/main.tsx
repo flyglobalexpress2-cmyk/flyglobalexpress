@@ -8,13 +8,13 @@ import {
   useLocation,
 } from "react-router-dom";
 import {
+  api,
   Ctx,
   Loading,
   Row,
   isAdminHost,
   isProductionPublicHost,
   setToken,
-  useLoad,
 } from "./shared";
 import {
   Contact,
@@ -44,17 +44,32 @@ function AdminRedirect() {
   );
 }
 function App() {
-  const [v, set] = useState(0),
-    catalog = useLoad("catalog", v),
+  const [catalogData, setCatalogData] = useState<Row | null>(null),
+    [catalogError, setCatalogError] = useState(""),
     [session, sessionSet] = useState<Row | null>(null),
     [message, notify] = useState(""),
     loc = useLocation();
+  const loadCatalog = (silent = false) => {
+    if (!silent) setCatalogError("");
+    api("catalog")
+      .then((d) => {
+        setCatalogData(d);
+        setCatalogError("");
+      })
+      .catch((e) => {
+        if (!silent) setCatalogError((e as Error).message);
+      });
+  };
   function login(s: Row | null) {
     setToken(s?.token || "");
     sessionSet(s);
   }
   useEffect(() => {
+    loadCatalog(false);
+  }, []);
+  useEffect(() => {
     window.scrollTo(0, 0);
+    loadCatalog(true);
   }, [loc.pathname]);
   useEffect(() => {
     const expire = () => {
@@ -65,28 +80,33 @@ function App() {
     return () => window.removeEventListener("expired", expire);
   }, []);
   useEffect(() => {
+    const onFocus = () => loadCatalog(true);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+  useEffect(() => {
     if (message) {
       const t = setTimeout(() => notify(""), 4500);
       return () => clearTimeout(t);
     }
   }, [message]);
-  if (!catalog.data)
+  if (!catalogData)
     return (
       <main className="wrap section">
-        <Loading error={catalog.error} />
-        {catalog.error && (
-          <button onClick={() => set((n) => n + 1)}>Retry connection</button>
+        <Loading error={catalogError} />
+        {catalogError && (
+          <button onClick={() => loadCatalog(false)}>Retry connection</button>
         )}
       </main>
     );
   return (
     <Ctx.Provider
       value={{
-        catalog: catalog.data,
+        catalog: catalogData,
         session,
         login,
         notify,
-        reload: () => set((n) => n + 1),
+        reload: () => loadCatalog(true),
       }}
     >
       <Routes>

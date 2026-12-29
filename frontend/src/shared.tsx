@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 export type Row = Record<string, any>;
 export const isAdminHost =
   typeof window !== "undefined" &&
@@ -95,6 +96,8 @@ export function Field({
   options?: [string, string][];
   placeholder?: string;
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password";
   const props = {
     name,
     value: value ?? "",
@@ -119,6 +122,23 @@ export function Field({
         </select>
       ) : type === "textarea" ? (
         <textarea {...props} />
+      ) : isPassword ? (
+        <span className="password-field">
+          <input
+            {...props}
+            type={showPassword ? "text" : "password"}
+            placeholder={placeholder}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((v) => !v)}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </span>
       ) : (
         <input
           {...props}

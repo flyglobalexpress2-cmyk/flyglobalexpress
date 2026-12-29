@@ -169,9 +169,38 @@ export function Layout() {
     {
       catalog: { business: b },
     } = useOffice();
+  const hasTopbar = Boolean(b.phone || b.email || b.whatsapp);
   return (
-    <div className="public-site">
+    <div className={hasTopbar ? "public-site has-topbar" : "public-site"}>
       <header className="public-header">
+        {hasTopbar && (
+          <div className="top-contact-bar">
+            <div className="top-contact-inner">
+              <div className="top-contact-links">
+                {b.phone && (
+                  <a href={"tel:" + b.phone}>
+                    <Phone size={13} /> {b.phone}
+                  </a>
+                )}
+                {b.email && (
+                  <a href={"mailto:" + b.email}>
+                    <Mail size={13} /> {b.email}
+                  </a>
+                )}
+              </div>
+              {b.whatsapp && (
+                <a
+                  className="top-contact-wa"
+                  href={"https://wa.me/" + b.whatsapp}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle size={13} /> WhatsApp
+                </a>
+              )}
+            </div>
+          </div>
+        )}
         <div className="wrap nav">
           <Brand />
           <button
@@ -212,12 +241,34 @@ export function Layout() {
         <div className="footer-columns">
           <div className="footer-office">
             <Brand />
-            <p>
+            <p className="footer-address">
               {b.address ||
                 "Domestic courier, international courier, and cargo bookings handled with care."}
             </p>
-            {b.phone && <a href={"tel:" + b.phone}>{b.phone}</a>}
-            {b.email && <a href={"mailto:" + b.email}>{b.email}</a>}
+            {(b.phone || b.email || b.whatsapp) && (
+              <div className="footer-contact-list">
+                {b.phone && (
+                  <a className="footer-contact-link" href={"tel:" + b.phone}>
+                    <Phone size={15} /> <span>{b.phone}</span>
+                  </a>
+                )}
+                {b.email && (
+                  <a className="footer-contact-link" href={"mailto:" + b.email}>
+                    <Mail size={15} /> <span>{b.email}</span>
+                  </a>
+                )}
+                {b.whatsapp && (
+                  <a
+                    className="footer-contact-link"
+                    href={"https://wa.me/" + b.whatsapp}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MessageCircle size={15} /> <span>WhatsApp: +{b.whatsapp}</span>
+                  </a>
+                )}
+              </div>
+            )}
           </div>
           {Object.entries({
             "Shipping tools": [
@@ -251,7 +302,7 @@ export function Layout() {
           ))}
         </div>
         <div className="footer-base">
-          <span>© {new Date().getFullYear()} {b.name}</span>
+          <span>© {new Date().getFullYear()} {b.name}. All rights reserved.</span>
           <div className="footer-actions">
             <button
               onClick={() => {
@@ -1209,7 +1260,9 @@ export function Contact() {
     } = useOffice(),
     [p, set] = useState<Row>({}),
     a = useAction();
-  const hasDirectContact = Boolean(b.phone || b.email || b.address);
+  const hasDirectContact = Boolean(
+    b.phone || b.email || b.address || b.whatsapp,
+  );
   return (
     <section className="contact-section">
       <div className="contact-layout">
@@ -1363,9 +1416,23 @@ export function FormPage({ mode }: { mode: string }) {
       <section className="wrap section form-page-layout">
         <div className="form-page-main">
           <Booking mode={mode} initial={{ serviceId: p.get("service") || "" }} />
+          <div className="aside-card form-helpful-bar">
+            <h4>Helpful links before you send</h4>
+            <div className="helpful-bar-links">
+              <Link to="/zipcode">
+                <MapPin size={16} /> Check ZIP/PIN availability <ArrowRight size={15} />
+              </Link>
+              <Link to="/shipping">
+                <FileText size={16} /> Weight & shipping policy <ArrowRight size={15} />
+              </Link>
+              <Link to="/contact">
+                <Headphones size={16} /> Contact the office <ArrowRight size={15} />
+              </Link>
+            </div>
+          </div>
         </div>
         <aside className="form-page-aside">
-          <div className="aside-card">
+          <div className="aside-card aside-card-fill">
             <div className="aside-photo">
               <img
                 src="/images/document-express.jpg"
@@ -1402,18 +1469,6 @@ export function FormPage({ mode }: { mode: string }) {
                 ))}
               </ul>
             </div>
-          </div>
-          <div className="aside-card aside-links">
-            <h4>Helpful links before you send</h4>
-            <Link to="/zipcode">
-              <MapPin size={16} /> Check ZIP/PIN availability <ArrowRight size={15} />
-            </Link>
-            <Link to="/shipping">
-              <FileText size={16} /> Weight & shipping policy <ArrowRight size={15} />
-            </Link>
-            <Link to="/contact">
-              <Headphones size={16} /> Questions? Contact the office <ArrowRight size={15} />
-            </Link>
           </div>
         </aside>
       </section>
