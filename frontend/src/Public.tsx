@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Link,
+  NavLink,
   Outlet,
   useLocation,
   useNavigate,
@@ -190,9 +191,13 @@ export function Layout() {
               </div>
               <div className="top-contact-right">
                 {b.address && (
-                  <span className="top-contact-address" title={b.address}>
-                    <MapPin size={13} /> <span>{b.address}</span>
-                  </span>
+                  <Link
+                    className="top-contact-office"
+                    to="/contact#office"
+                    title={b.address}
+                  >
+                    <MapPin size={13} /> <span>Office</span>
+                  </Link>
                 )}
                 {b.whatsapp && (
                   <a
@@ -231,13 +236,13 @@ export function Layout() {
               ["About us", "about"],
               ["Contact", "contact"],
             ].map(([n, p]) => (
-              <Link key={p} to={"/" + p}>
+              <NavLink key={p} to={"/" + p}>
                 {n}
-              </Link>
+              </NavLink>
             ))}
-            <Link className="navbutton" to="/book">
+            <NavLink className="navbutton" to="/book">
               Book shipment <ArrowUpRight size={16} />
-            </Link>
+            </NavLink>
           </nav>
         </div>
       </header>
@@ -245,12 +250,12 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <div className="footer-columns">
+        <div className="footer-layout">
           <div className="footer-office">
             <Brand />
-            <p className="footer-address">
-              {b.address ||
-                "Domestic courier, international courier, and cargo bookings handled with care."}
+            <p className="footer-tagline">
+              Domestic courier, international shipping, and cargo bookings
+              handled with care.
             </p>
             {(b.phone || b.email || b.whatsapp) && (
               <div className="footer-contact-list">
@@ -271,42 +276,77 @@ export function Layout() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <MessageCircle size={15} /> <span>WhatsApp: +{b.whatsapp}</span>
+                    <MessageCircle size={15} />{" "}
+                    <span>WhatsApp: +{b.whatsapp}</span>
                   </a>
                 )}
               </div>
             )}
           </div>
-          {Object.entries({
-            "Shipping tools": [
-              ["Track a parcel", "track"],
-              ["Get a shipping quote", "quote"],
-              ["Check ZIP/PIN coverage", "zipcode"],
-              ["Book a shipment", "book"],
-            ],
-            "Our office": [
-              ["Courier services", "services"],
-              ["About us", "about"],
-              ["Contact the office", "contact"],
-              ["Common questions", "faq"],
-            ],
-            Policies: [
-              ["Shipping policy", "shipping"],
-              ["Privacy policy", "privacy"],
-              ["Terms and conditions", "terms"],
-            ],
-          }).map(([group, links]) => (
-            <section key={group}>
-              <h2>{group}</h2>
-              <ul>
-                {links.map(([label, path]) => (
-                  <li key={path}>
-                    <Link to={"/" + path}>{label}</Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          <div className="footer-right">
+            <div className="footer-columns">
+              {Object.entries({
+                "Shipping tools": [
+                  ["Track a parcel", "track"],
+                  ["Get a shipping quote", "quote"],
+                  ["Check ZIP/PIN coverage", "zipcode"],
+                  ["Book a shipment", "book"],
+                ],
+                "Our office": [
+                  ["Courier services", "services"],
+                  ["About us", "about"],
+                  ["Contact the office", "contact"],
+                  ["Common questions", "faq"],
+                ],
+                Policies: [
+                  ["Shipping policy", "shipping"],
+                  ["Privacy policy", "privacy"],
+                  ["Terms and conditions", "terms"],
+                ],
+              }).map(([group, links]) => (
+                <section key={group}>
+                  <h2>{group}</h2>
+                  <ul>
+                    {links.map(([label, path]) => (
+                      <li key={path}>
+                        <Link to={"/" + path}>{label}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+            {(b.address || b.hours) && (
+              <div className="footer-info-strip">
+                {b.address && (
+                  <a
+                    className="footer-info-item"
+                    href={
+                      "https://www.google.com/maps/search/?api=1&query=" +
+                      encodeURIComponent(b.address)
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <MapPin size={15} />
+                    <div>
+                      <small>OFFICE</small>
+                      <span>{b.address}</span>
+                    </div>
+                  </a>
+                )}
+                {b.hours && (
+                  <div className="footer-info-item">
+                    <Clock3 size={15} />
+                    <div>
+                      <small>HOURS</small>
+                      <span>{b.hours}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         <div className="footer-base">
           <span>© {new Date().getFullYear()} {b.name}. All rights reserved.</span>
@@ -1312,7 +1352,16 @@ export function Contact() {
               </a>
             )}
             {b.address && (
-              <div className="contact-detail">
+              <a
+                id="office"
+                className="contact-detail"
+                href={
+                  "https://www.google.com/maps/search/?api=1&query=" +
+                  encodeURIComponent(b.address)
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
                 <span className="contact-icon">
                   <MapPin />
                 </span>
@@ -1320,7 +1369,8 @@ export function Contact() {
                   <small>FIND OUR OFFICE</small>
                   <strong>{b.address}</strong>
                 </span>
-              </div>
+                <ExternalLink />
+              </a>
             )}
             {!hasDirectContact && (
               <div className="contact-detail">
@@ -1342,7 +1392,9 @@ export function Contact() {
               </span>
               <span>
                 <small>OFFICE HOURS</small>
-                <strong>Contact us for today’s opening hours</strong>
+                <strong>
+                  {b.hours || "Contact us for today’s opening hours"}
+                </strong>
               </span>
             </div>
           </div>
@@ -1395,7 +1447,8 @@ export function Contact() {
             {a.busy ? "Sending…" : "Send enquiry"} <ArrowRight />
           </button>
           <small className="privacy-note">
-            Your message is sent securely to our office team.
+            <ShieldCheck size={15} />
+            <span>Your message is sent securely to our office team.</span>
           </small>
         </form>
       </div>

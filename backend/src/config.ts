@@ -71,6 +71,7 @@ config.put("/settings", async (q, r) =>
           address: z.string().max(500),
           logo: z.union([https, localPath, z.literal("")]),
           whatsapp: z.string().regex(/^(\d{8,15})?$/),
+          hours: z.string().trim().max(120).default(""),
         })
         .parse(q.body),
     }),

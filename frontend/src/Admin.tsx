@@ -26,6 +26,7 @@ import {
   Mail,
   LogOut,
   Handshake,
+  Pencil,
 } from "lucide-react";
 import {
   api,
@@ -799,6 +800,7 @@ function Manage({
     { data, error } = useLoad(url, v),
     [id, set] = useState(""),
     [editingUserId, setEditingUserId] = useState(""),
+    [editingBusiness, setEditingBusiness] = useState(false),
     [toggleBusyId, setToggleBusyId] = useState(""),
     [toggleError, setToggleError] = useState(""),
     [search, find] = useState("");
@@ -820,30 +822,94 @@ function Manage({
     return (
       <>
         <section className="panel">
-          <h2>Business profile</h2>
-          <p className="panel-hint">
-            Changes saved here automatically update the website top contact bar,
-            Contact page, footer, and generated PDF receipts.
-          </p>
-          <Form
-            initial={catalog.business}
-            spec={[
-              ["name", "Business name"],
-              ["logo", "Logo URL (HTTPS or /images/...)", "optional"],
-              ["phone", "Office phone", "optional"],
-              ["email", "Contact email", "optional"],
-              ["address", "Office address", "optional"],
-              [
-                "whatsapp",
-                "WhatsApp number (digits only with country code, e.g. 919876543210)",
-                "optional",
-              ],
-            ]}
-            save={async (p) => {
-              await api("admin/settings", "PUT", p);
-              changed();
-            }}
-          />
+          <div className="panel-head-row">
+            <div>
+              <h2>Business profile</h2>
+              <p className="panel-hint">
+                Changes saved here automatically update the website top contact
+                bar, Contact page, footer, and generated PDF receipts.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setEditingBusiness((v) => !v)}
+            >
+              {editingBusiness ? (
+                <>
+                  <X size={16} /> Cancel
+                </>
+              ) : (
+                <>
+                  <Pencil size={16} /> Edit profile
+                </>
+              )}
+            </button>
+          </div>
+          {editingBusiness ? (
+            <Form
+              key={JSON.stringify(catalog.business)}
+              initial={catalog.business}
+              button="Save changes"
+              spec={[
+                ["name", "Business name"],
+                ["logo", "Logo URL (HTTPS or /images/...)", "optional"],
+                ["phone", "Office phone", "optional"],
+                ["email", "Contact email", "optional"],
+                ["address", "Office address", "optional"],
+                [
+                  "whatsapp",
+                  "WhatsApp number (digits only with country code, e.g. 919876543210)",
+                  "optional",
+                ],
+                [
+                  "hours",
+                  "Office hours (e.g. Mon–Sat, 9:30 AM – 7:30 PM)",
+                  "optional",
+                ],
+              ]}
+              save={async (p) => {
+                await api("admin/settings", "PUT", p);
+                setEditingBusiness(false);
+                changed();
+              }}
+            />
+          ) : (
+            <dl className="profile-summary">
+              <div>
+                <dt>Business name</dt>
+                <dd>{catalog.business.name || "—"}</dd>
+              </div>
+              <div>
+                <dt>Logo URL</dt>
+                <dd>{catalog.business.logo || "—"}</dd>
+              </div>
+              <div>
+                <dt>Office phone</dt>
+                <dd>{catalog.business.phone || "—"}</dd>
+              </div>
+              <div>
+                <dt>Contact email</dt>
+                <dd>{catalog.business.email || "—"}</dd>
+              </div>
+              <div>
+                <dt>Office address</dt>
+                <dd>{catalog.business.address || "—"}</dd>
+              </div>
+              <div>
+                <dt>WhatsApp number</dt>
+                <dd>
+                  {catalog.business.whatsapp
+                    ? "+" + catalog.business.whatsapp
+                    : "—"}
+                </dd>
+              </div>
+              <div className="full-span">
+                <dt>Office hours</dt>
+                <dd>{catalog.business.hours || "—"}</dd>
+              </div>
+            </dl>
+          )}
         </section>
         <section className="panel">
           <h2>Manage accounts & passwords</h2>

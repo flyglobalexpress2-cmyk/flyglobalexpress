@@ -178,5 +178,6 @@ model BusinessSettings {
   email    String @default("")
   address  String @default("")
   whatsapp String @default("")
+  hours    String @default("")
   logo     String @default("/images/logo.png")
 }

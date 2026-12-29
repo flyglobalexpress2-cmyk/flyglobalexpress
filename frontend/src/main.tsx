@@ -81,9 +81,22 @@ function App() {
     }
   }, []);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (loc.hash) {
+      const target = document.getElementById(loc.hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        setTimeout(() => {
+          document
+            .getElementById(loc.hash.slice(1))
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 120);
+      }
+    } else {
+      window.scrollTo(0, 0);
+    }
     loadCatalog(true);
-  }, [loc.pathname]);
+  }, [loc.pathname, loc.hash]);
   useEffect(() => {
     const expire = () => {
       login(null);
