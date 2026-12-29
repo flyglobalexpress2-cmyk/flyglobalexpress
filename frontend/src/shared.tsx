@@ -21,9 +21,35 @@ export const Ctx = createContext<{
   reload: () => void;
 }>({} as any);
 export const useOffice = () => useContext(Ctx);
-let token = "";
+const SESSION_KEY = "fge_office_session";
+export function loadSavedSession(): Row | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.token === "string" && parsed.token) {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage errors (private browsing / blocked storage).
+  }
+  return null;
+}
+let token = loadSavedSession()?.token || "";
 export function setToken(value: string) {
   token = value;
+}
+export function saveSession(s: Row | null) {
+  token = s?.token || "";
+  try {
+    if (s?.token) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+    } else {
+      localStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
 }
 const rawApiUrl = (import.meta.env.VITE_API_URL || "")
   .trim()

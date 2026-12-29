@@ -11,10 +11,11 @@ import {
   api,
   Ctx,
   Loading,
+  loadSavedSession,
   Row,
   isAdminHost,
   isProductionPublicHost,
-  setToken,
+  saveSession,
 } from "./shared";
 import {
   Contact,
@@ -46,7 +47,7 @@ function AdminRedirect() {
 function App() {
   const [catalogData, setCatalogData] = useState<Row | null>(null),
     [catalogError, setCatalogError] = useState(""),
-    [session, sessionSet] = useState<Row | null>(null),
+    [session, sessionSet] = useState<Row | null>(() => loadSavedSession()),
     [message, notify] = useState(""),
     loc = useLocation();
   const loadCatalog = (silent = false) => {
@@ -61,11 +62,23 @@ function App() {
       });
   };
   function login(s: Row | null) {
-    setToken(s?.token || "");
+    saveSession(s);
     sessionSet(s);
   }
   useEffect(() => {
     loadCatalog(false);
+    const saved = loadSavedSession();
+    if (saved?.token) {
+      api("staff/me")
+        .then((me) => {
+          const refreshed = { ...saved, ...me };
+          saveSession(refreshed);
+          sessionSet(refreshed);
+        })
+        .catch(() => {
+          // 401 is handled by the global `expired` listener; ignore transient network errors.
+        });
+    }
   }, []);
   useEffect(() => {
     window.scrollTo(0, 0);

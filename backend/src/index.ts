@@ -228,6 +228,14 @@ app.post("/api/login", limit(6), async (q, r) => {
 });
 app.use("/api/staff", auth, ops);
 app.use("/api/admin", auth, admin, config);
+app.get("/api/staff/me", async (_q, r) =>
+  r.json(
+    await db.user.findUniqueOrThrow({
+      where: { id: r.locals.user.id },
+      select: { id: true, name: true, email: true, role: true },
+    }),
+  ),
+);
 app.get("/api/staff/customers", async (_q, r) =>
   r.json(
     await db.customer.findMany({
