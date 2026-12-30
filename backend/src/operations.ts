@@ -3,7 +3,7 @@ import { Method, Status } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import PDFDocument from "pdfkit";
 import { z } from "zod";
-import { db, quote, tx } from "./core.js";
+import { db, tx } from "./core.js";
 import { booking, short, assert, next, D, amount } from "./domain.js";
 import { renderReceipt } from "./receipt.js";
 export const ops = Router();
@@ -95,12 +95,11 @@ ops.post("/bookings/:id/confirm", async (req, res) => {
           "That tracking number is already used by another shipment.",
         );
       }
-      const p = booking.parse(s.details),
-        price = await quote(p, t);
+      const p = booking.parse(s.details);
       assert(
-        new D(price.total).eq(input.total),
-        409,
-        "Rate changed. Refresh the estimate.",
+        new D(input.total).gt(0),
+        422,
+        "Enter a shipment price greater than zero.",
       );
       const customer = input.customerId
         ? await t.customer.findUniqueOrThrow({
@@ -121,8 +120,8 @@ ops.post("/bookings/:id/confirm", async (req, res) => {
           status: "BOOKED",
           review: "APPROVED",
           confirmedAt: new Date(),
-          price: price.total,
-          snapshot: price,
+          price: input.total,
+          snapshot: { manual: true, total: input.total, currency: "INR" },
           customerId: customer.id,
           events: {
             create: {

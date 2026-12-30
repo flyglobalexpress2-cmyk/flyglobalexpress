@@ -63,7 +63,7 @@ export const faq: [string, string][] = [
   ],
   [
     "Can I book a shipment without creating an account?",
-    "Yes. Customers can request an instant quote or submit a booking request online without signing up, or simply walk in to the office with the parcel.",
+    "Yes. Customers can request a quote or submit a booking request online without signing up, or simply walk in to the office with the parcel.",
   ],
   [
     "What payment methods are accepted?",
@@ -624,7 +624,7 @@ function WeightExplainer() {
 
 function CtaBand({
   heading = "Ready to send your next parcel?",
-  text = "Get an instant rate estimate online or submit a booking request and drop off your parcel at our counter.",
+  text = "Request a shipping quote online or submit a booking request and drop off your parcel at our counter.",
 }: {
   heading?: string;
   text?: string;
@@ -690,12 +690,12 @@ export function Services({ standalone = true }: { standalone?: boolean }) {
       <PageBanner
         eyebrow="COURIER & CARGO SERVICES"
         heading="Shipping options built around every parcel."
-        subtitle="From urgent documents and domestic deliveries to international air courier and boxed cargo, compare available services and estimate rates in minutes."
+        subtitle="From urgent documents and domestic deliveries to international air courier and boxed cargo, compare available services and request a quote from our desk."
         image="/images/air-cargo.jpg"
       >
         <div className="actions banner-actions">
           <Link className="button" to="/quote">
-            Get an instant quote <ArrowUpRight size={18} />
+            Request a quote <ArrowUpRight size={18} />
           </Link>
           <Link className="button secondary" to="/book">
             Book shipment <ArrowRight size={17} />
@@ -707,8 +707,8 @@ export function Services({ standalone = true }: { standalone?: boolean }) {
           <div className="eyebrow">ALL AVAILABLE SERVICES</div>
           <h2>Choose the right service for your route</h2>
           <p className="section-lead">
-            Select a service below to calculate an instant estimate or send a
-            booking request to our office desk.
+            Select a service below to request a shipping quote or send a booking
+            request to our office desk.
           </p>
         </div>
         <div className="service-grid">
@@ -1043,7 +1043,7 @@ export function Home() {
               <p>
                 Measure the outside length, width and height in centimetres.
                 Weigh the parcel with its packaging, then enter all four
-                measurements in the <Link to="/quote">shipping calculator</Link>
+                measurements in the <Link to="/quote">quote request form</Link>
                 .
               </p>
             </div>
@@ -1462,13 +1462,13 @@ export function FormPage({ mode }: { mode: string }) {
   return (
     <>
       <PageBanner
-        eyebrow={isQuote ? "INSTANT RATE ESTIMATOR" : "ONLINE BOOKING REQUEST"}
+        eyebrow={isQuote ? "QUOTE REQUEST" : "ONLINE BOOKING REQUEST"}
         heading={
-          isQuote ? "Estimate shipping charges." : "Book a shipment."
+          isQuote ? "Request a shipping quote." : "Book a shipment."
         }
         subtitle={
           isQuote
-            ? "Enter origin and destination postal codes, packed box dimensions, and weight to calculate an instant rate estimate before dropping off."
+            ? "Tell us your route, parcel weight, and box dimensions. Our office team will review the details and reply with a tailored shipping rate."
             : "Submit your route, contact details, and parcel measurements online. Our counter team will verify the box, confirm the price, and issue your tracking number."
         }
         image={isQuote ? "/images/air-cargo.jpg" : "/images/parcel-office.jpg"}
@@ -1502,19 +1502,19 @@ export function FormPage({ mode }: { mode: string }) {
             </div>
             <div className="aside-body">
               <div className="eyebrow">
-                {isQuote ? "HOW PRICING WORKS" : "WHAT HAPPENS NEXT"}
+                {isQuote ? "HOW QUOTING WORKS" : "WHAT HAPPENS NEXT"}
               </div>
               <h3>
                 {isQuote
-                  ? "Actual vs. dimensional weight"
+                  ? "Tailored to your route & parcel"
                   : "Three quick steps to dispatch"}
               </h3>
               <ul className="feature-points">
                 {(isQuote
                   ? [
-                      "We compare scale weight with L × W × H (cm) ÷ divisor.",
-                      "The higher weight is rounded up to the billing increment.",
-                      "Online rates are estimates — counter verification sets the final price.",
+                      "Our team checks actual vs. dimensional weight (L × W × H cm).",
+                      "We compare available courier partners for your destination.",
+                      "You receive a clear rate directly from our office before dispatch.",
                     ]
                   : [
                       "Your request receives a reference number for office review.",
@@ -1718,7 +1718,7 @@ export function Info({ page }: { page: string }) {
         ],
         [
           "2. How we use booking information",
-          "Our office uses this information to calculate shipping rates, verify parcel acceptance, issue payment receipts, record delivery updates, and respond to your enquiries.",
+          "Our office uses this information to prepare shipping quotes, verify parcel acceptance, issue payment receipts, record delivery updates, and respond to your enquiries.",
         ],
         [
           "3. Sharing with courier partners",

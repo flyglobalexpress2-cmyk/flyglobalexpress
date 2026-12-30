@@ -21,7 +21,6 @@ import {
   Inbox,
   Truck,
   Users,
-  Wallet,
   Sliders,
   Mail,
   LogOut,
@@ -148,7 +147,6 @@ export function Admin() {
     ...(session.role === "ADMIN"
       ? [
           ["partners", "Courier partners", Handshake],
-          ["rates", "Pricing", Wallet],
           ["coverage", "Serviceable ZIPs", MapPin],
           ["settings", "Settings", Sliders],
         ]
@@ -495,7 +493,7 @@ function Detail({
   close: () => void;
 }) {
   const [edit, set] = useState(false),
-    [q, quoted] = useState<Row | null>(null),
+    [confirming, setConfirming] = useState(false),
     [preview, setPreview] = useState<{
       id: string;
       amount: unknown;
@@ -637,18 +635,18 @@ function Detail({
             <button
               onClick={() => {
                 set(!edit);
-                quoted(null);
+                setConfirming(false);
               }}
             >
               Edit details
             </button>
             <button
-              disabled={a.busy}
-              onClick={() =>
-                a.run(async () => quoted(await api("quote", "POST", p)))
-              }
+              onClick={() => {
+                setConfirming(!confirming);
+                set(false);
+              }}
             >
-              Verify price
+              {confirming ? "Close confirmation" : "Confirm booking"}
             </button>
             <button
               className="secondary"
@@ -670,16 +668,22 @@ function Detail({
               }}
             />
           )}
-          {q && (
+          {confirming && (
             <>
-              <h3>Confirm {money(q.total)}</h3>
+              <h3>Confirm booking & price</h3>
               <p>
-                Chargeable weight {q.chargeable} kg. Confirm after verifying the
-                parcel.
+                Enter the final verified shipping charge (INR) before confirming
+                the parcel.
               </p>
               <Form
-                initial={{ amount: q.total, method: "CASH", tracking: "" }}
+                initial={{
+                  total: "",
+                  amount: "0",
+                  method: "CASH",
+                  tracking: "",
+                }}
                 spec={[
+                  ["total", "Final shipment price (INR)", "number"],
                   [
                     "tracking",
                     "Tracking number (optional — leave blank to auto-generate)",
@@ -700,7 +704,7 @@ function Detail({
                 button="Confirm booking"
                 save={(p) =>
                   post("confirm", {
-                    total: q.total,
+                    total: String(p.total),
                     tracking: p.tracking?.trim() || undefined,
                     customerId: p.customerId || undefined,
                     payment:
@@ -932,12 +936,7 @@ function Manage({
   refresh: () => void;
 }) {
   const { catalog, reload, notify, session, login } = useOffice(),
-    url =
-      tab === "settings"
-        ? "admin/users"
-        : tab === "rates"
-          ? "admin/rates"
-          : "staff/" + tab,
+    url = tab === "settings" ? "admin/users" : "staff/" + tab,
     { data, error } = useLoad(url, v),
     [id, set] = useState(""),
     [editingUserId, setEditingUserId] = useState(""),
@@ -953,7 +952,6 @@ function Manage({
   };
   if (!data) return <Loading error={error} />;
   const row = data.find((r: Row) => r.id === id) || {},
-    services = catalog.services.map((s: Row) => [s.id, s.name]),
     base = tab === "customers" ? "staff/customers" : "admin/" + tab;
   const save = async (p: Row) => {
     await api(base + (row.id ? "/" + row.id : ""), row.id ? "PUT" : "POST", p);
@@ -1249,7 +1247,7 @@ function Manage({
               <small>
                 {r.contact} · {date(r.createdAt)}
               </small>
-              <p>{r.message}</p>
+              <p style={{ whiteSpace: "pre-line" }}>{r.message}</p>
             </article>
           ))
         ) : (
@@ -1266,10 +1264,8 @@ function Manage({
           value={search}
           onChange={(e) => find(e.target.value)}
         />
-        {tab !== "customers" && (
-          <button onClick={() => set("new")}>
-            Add {tab === "partners" ? "partner" : "rate"}
-          </button>
+        {tab === "partners" && (
+          <button onClick={() => set("new")}>Add partner</button>
         )}
       </div>
       <div className="tablewrap">
@@ -1277,25 +1273,15 @@ function Manage({
           <tbody>
             {data
               .filter((r: Row) =>
-                [r.name, r.phone, r.country, r.service?.name, r.contact]
+                [r.name, r.phone, r.contact]
                   .join(" ")
                   .toLowerCase()
                   .includes(search.toLowerCase()),
               )
               .map((r: Row) => (
                 <tr key={r.id}>
-                  <td>{r.name || r.service.name}</td>
-                  <td>
-                    {r.phone ||
-                      r.contact ||
-                      [
-                        r.country,
-                        r.originPrefix || "*",
-                        "→",
-                        r.prefix || "*",
-                        money(r.base),
-                      ].join(" ")}
-                  </td>
+                  <td>{r.name}</td>
+                  <td>{r.phone || r.contact || "—"}</td>
                   <td>
                     {r.active === undefined
                       ? r.shipments.length + " bookings"
@@ -1318,11 +1304,7 @@ function Manage({
         <section className="panel" key={id}>
           <h2>
             {row.id ? "Edit" : "Add"}{" "}
-            {tab === "partners"
-              ? "courier partner"
-              : tab === "customers"
-                ? "customer"
-                : "rate card"}
+            {tab === "partners" ? "courier partner" : "customer"}
           </h2>
           {tab === "customers" ? (
             <>
@@ -1342,56 +1324,8 @@ function Manage({
                 </p>
               ))}
             </>
-          ) : tab === "partners" ? (
-            <PartnerForm row={row} save={save} />
           ) : (
-            <Form
-              initial={{
-                country: "IN",
-                originPrefix: "",
-                prefix: "",
-                divisor: 5000,
-                step: 0.5,
-                base: "0",
-                extra: "0",
-                fee: "0",
-                ...row,
-                active: String(row.active ?? true),
-              }}
-              spec={[
-                ["serviceId", "Service", "select", services],
-                ["country", "Destination country code"],
-                ["originPrefix", "Origin PIN prefix (blank = all)", "optional"],
-                [
-                  "prefix",
-                  "Destination postal prefix (blank = all)",
-                  "optional",
-                ],
-                ["divisor", "Volumetric divisor", "number"],
-                ["step", "Billing increment (kg)", "number"],
-                ["base", "First increment charge", "number"],
-                ["extra", "Each additional increment", "number"],
-                ["fee", "Additional flat charge", "number"],
-                [
-                  "active",
-                  "Status",
-                  "select",
-                  [
-                    ["true", "Active"],
-                    ["false", "Inactive"],
-                  ],
-                ],
-              ]}
-              save={(p) =>
-                save({
-                  ...p,
-                  base: String(p.base),
-                  extra: String(p.extra),
-                  fee: String(p.fee),
-                  active: p.active === "true",
-                })
-              }
-            />
+            <PartnerForm row={row} save={save} />
           )}
         </section>
       )}

@@ -281,4 +281,46 @@ test("PostgreSQL courier lifecycle, public privacy and staff permissions", async
   const d = await good("staff/dashboard", "GET", undefined, admin);
   assert.ok(d.delivered >= 1);
   assert.equal(d.series.length, 14);
+
+  // Manual booking confirmation without any matching rate card (JP)
+  const manualBooking = await good("bookings", "POST", {
+    ...details,
+    country: "JP",
+    destination: "Tokyo",
+    postal: "100-0001",
+    key: randomUUID(),
+  });
+  assert.equal(
+    (
+      await request(
+        "staff/bookings/" + manualBooking.id + "/confirm",
+        "POST",
+        { total: "0" },
+        staff,
+      )
+    ).status,
+    422,
+  );
+  const confirmedManual = await good(
+    "staff/bookings/" + manualBooking.id + "/confirm",
+    "POST",
+    { total: "175.00" },
+    staff,
+  );
+  assert.equal(confirmedManual.price, "175");
+  assert.equal(confirmedManual.snapshot.manual, true);
+  assert.equal(confirmedManual.snapshot.total, "175.00");
+
+  // Quote request submitted via public enquiries endpoint
+  const quoteEnquiry = await good("enquiries", "POST", {
+    name: "Quote Tester " + tag,
+    contact: "+91 98765 43210",
+    message:
+      "QUOTE REQUEST\nService: " +
+      service.name +
+      "\nRoute: Delhi (110001) → Tokyo (100-0001, JP)\nWeight: 2 kg\nDimensions: 20 × 15 × 20 cm",
+  });
+  assert.ok(quoteEnquiry.id);
+  const enquiries = await good("staff/enquiries", "GET", undefined, staff);
+  assert.ok(enquiries.some((e: { id: string }) => e.id === quoteEnquiry.id));
 });

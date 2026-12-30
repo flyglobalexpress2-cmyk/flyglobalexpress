@@ -4,12 +4,13 @@ import {
   api,
   Field,
   Feedback,
-  money,
   Row,
   useAction,
   useOffice,
 } from "./shared";
 export const fields: Record<string, string> = {
+  name: "Your name",
+  contact: "Phone number or email",
   origin: "Origin city",
   originPostal: "Origin PIN code",
   destination: "Destination city",
@@ -64,46 +65,79 @@ export function Booking({
     [result, done] = useState<Row | null>(null),
     [key, rekey] = useState(() => crypto.randomUUID()),
     a = useAction();
-  const calculator = mode === "quote",
+  const isQuote = mode === "quote",
     edit = mode === "edit",
     staff = mode === "walk" || edit;
-  const names = calculator
-    ? [...groups[0], "weight", "length", "width", "height", "serviceId"]
+  const names = isQuote
+    ? [
+        "name",
+        "contact",
+        "serviceId",
+        "origin",
+        "originPostal",
+        "country",
+        "destination",
+        "postal",
+        "weight",
+        "length",
+        "width",
+        "height",
+        "instructions",
+      ]
     : groups[step] || [];
   const change = (n: string, s: string) => {
     set({ ...v, [n]: s });
     done(null);
   };
-  if (result && !calculator)
+  if (result)
     return (
       <section className="panel">
         <CheckCircle2 />
-        <h2>{edit ? "Changes saved" : "Request received"}</h2>
+        <h2>
+          {isQuote
+            ? "Quote request received"
+            : edit
+              ? "Changes saved"
+              : "Request received"}
+        </h2>
         <p>
-          Reference {result.id}. Staff will verify the parcel and confirm the
-          shipping charge before issuing a tracking number.
+          {isQuote
+            ? `Reference ${result.id}. Our office will review your route and parcel details and get back to you with a shipping quote.`
+            : `Reference ${result.id}. Staff will verify the parcel and confirm the shipping charge before issuing a tracking number.`}
         </p>
+        {isQuote && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              set({ country: "IN", instructions: "", serviceId: v.serviceId });
+              done(null);
+            }}
+          >
+            Request another quote
+          </button>
+        )}
       </section>
     );
   return (
     <section className="panel">
       <div className="eyebrow">
-        {calculator
-          ? "RATE CALCULATOR"
+        {isQuote
+          ? "QUOTE REQUEST"
           : staff
             ? "COUNTER BOOKING"
             : "ONLINE BOOKING"}
       </div>
       <h2>
-        {calculator
-          ? "Estimate shipping charges"
+        {isQuote
+          ? "Request a shipping quote"
           : edit
             ? "Edit pending request"
             : staff
               ? "Walk-in booking"
               : "Book a shipment"}
       </h2>
-      {!calculator && (
+      {!isQuote && (
         <div className="steps">
           {["Route", "Contacts", "Package", "Review"].map((s, i) => (
             <span className={i === step ? "selected" : ""} key={s}>
@@ -116,8 +150,32 @@ export function Booking({
         onSubmit={(e) => {
           e.preventDefault();
           a.run(async () => {
-            if (calculator) {
-              done(await api("quote", "POST", v));
+            if (isQuote) {
+              const serviceName =
+                catalog.services.find((s: Row) => s.id === v.serviceId)?.name ||
+                "Not specified";
+              const dims =
+                v.length || v.width || v.height
+                  ? `${v.length || "—"} × ${v.width || "—"} × ${v.height || "—"} cm`
+                  : "Not provided";
+              const message = [
+                "QUOTE REQUEST",
+                `Service: ${serviceName}`,
+                `Route: ${v.origin} (${v.originPostal}) → ${v.destination} (${v.postal}, ${String(v.country || "").toUpperCase()})`,
+                `Weight: ${v.weight} kg`,
+                `Dimensions: ${dims}`,
+                v.instructions?.trim() ? `Notes: ${v.instructions.trim()}` : "",
+              ]
+                .filter(Boolean)
+                .join("\n")
+                .slice(0, 2000);
+              const r = await api("enquiries", "POST", {
+                name: String(v.name || "").trim(),
+                contact: String(v.contact || "").trim(),
+                message,
+              });
+              done(r);
+              notify("Quote request sent");
               return;
             }
             if (step < 3) {
@@ -142,10 +200,19 @@ export function Booking({
             <Field
               key={n}
               name={n}
-              label={fields[n]}
+              label={
+                isQuote && n === "instructions"
+                  ? "Contents / notes (optional)"
+                  : isQuote && ["length", "width", "height"].includes(n)
+                    ? `${fields[n]} (optional)`
+                    : fields[n]
+              }
               value={v[n]}
               change={change}
-              required={n !== "instructions"}
+              required={
+                n !== "instructions" &&
+                !(isQuote && ["length", "width", "height"].includes(n))
+              }
               type={
                 ["length", "width", "height", "weight"].includes(n)
                   ? "number"
@@ -164,23 +231,25 @@ export function Booking({
             />
           ))}
         </div>
-        {step === 3 && (
+        {!isQuote && step === 3 && (
           <dl>
-            {Object.entries(fields).map(([n, label]) => (
-              <div key={n}>
-                <dt>{label}</dt>
-                <dd>
-                  {n === "serviceId"
-                    ? catalog.services.find((s: Row) => s.id === v[n])?.name
-                    : v[n] || "—"}
-                </dd>
-              </div>
-            ))}
+            {Object.entries(fields)
+              .filter(([n]) => n !== "name" && n !== "contact")
+              .map(([n, label]) => (
+                <div key={n}>
+                  <dt>{label}</dt>
+                  <dd>
+                    {n === "serviceId"
+                      ? catalog.services.find((s: Row) => s.id === v[n])?.name
+                      : v[n] || "—"}
+                  </dd>
+                </div>
+              ))}
           </dl>
         )}
         <Feedback error={a.error} />
         <div className="actions">
-          {step > 0 && (
+          {!isQuote && step > 0 && (
             <button
               type="button"
               className="secondary"
@@ -190,8 +259,8 @@ export function Booking({
             </button>
           )}
           <button disabled={a.busy}>
-            {calculator
-              ? "Calculate estimate"
+            {isQuote
+              ? "Request quote"
               : step === 3
                 ? edit
                   ? "Save changes"
@@ -201,22 +270,6 @@ export function Booking({
           </button>
         </div>
       </form>
-      {calculator && result && (
-        <div className="estimate">
-          <h3>{money(result.total)}</h3>
-          <p>
-            Volumetric {result.volumetric} kg · Chargeable {result.chargeable}{" "}
-            kg
-          </p>
-          <p>
-            Freight {money(result.freight)} + additional charges{" "}
-            {money(result.additional)}
-          </p>
-          <small>
-            Estimated price subject to physical package verification.
-          </small>
-        </div>
-      )}
     </section>
   );
 }
