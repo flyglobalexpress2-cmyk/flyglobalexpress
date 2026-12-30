@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   BarChart,
@@ -27,6 +27,9 @@ import {
   LogOut,
   Handshake,
   Pencil,
+  Eye,
+  Download,
+  ExternalLink,
 } from "lucide-react";
 import {
   api,
@@ -327,8 +330,8 @@ function Records({
     [id, open] = useState(""),
     [walk, toggle] = useState(false);
   if (!data) return <Loading error={error} />;
-  const all: Row[] = data.filter(
-      (s: Row) => !shipments || s.review === "APPROVED",
+  const all: Row[] = data.filter((s: Row) =>
+      shipments ? s.review === "APPROVED" : s.review !== "APPROVED",
     ),
     rows = all.filter(
       (s) =>
@@ -388,7 +391,11 @@ function Records({
         >
           <option value="">All statuses</option>
           {Array.from(
-            new Set(all.flatMap((s) => [s.review, s.status]).filter(Boolean)),
+            new Set(
+              all
+                .flatMap((s) => (shipments ? [s.status] : [s.review]))
+                .filter(Boolean),
+            ),
           ).map((s) => (
             <option key={s} value={s}>
               {title(s)}
@@ -489,13 +496,62 @@ function Detail({
 }) {
   const [edit, set] = useState(false),
     [q, quoted] = useState<Row | null>(null),
+    [preview, setPreview] = useState<{
+      id: string;
+      amount: unknown;
+      url: string;
+    } | null>(null),
     a = useAction(),
     { notify } = useOffice(),
     partners = useLoad("staff/partners"),
     customers = useLoad("staff/customers");
+  const closePreview = () => {
+    setPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  };
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview.url);
+    };
+  }, [preview]);
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closePreview();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [preview]);
+  const downloadBlobUrl = (url: string, paymentId: string) => {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "receipt-" + paymentId + ".pdf";
+    link.click();
+  };
+  const openReceipt = (p: Row) =>
+    a.run(async () => {
+      const blob = await api("staff/receipts/" + p.id);
+      const pdfBlob =
+        blob.type === "application/pdf"
+          ? blob
+          : new Blob([blob], { type: "application/pdf" });
+      const url = URL.createObjectURL(pdfBlob);
+      setPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev.url);
+        return { id: p.id, amount: p.amount, url };
+      });
+    });
   const post = async (path: string, p: Row, method = "POST") => {
     await api("staff/bookings/" + s.id + "/" + path, method, p);
-    notify(path === "events" ? "Tracking update published" : "Saved");
+    notify(
+      path === "events"
+        ? "Tracking update published"
+        : path === "confirm"
+          ? "Booking confirmed — moved to Shipments"
+          : "Saved",
+    );
     refresh();
   };
   const p = s.details;
@@ -766,28 +822,92 @@ function Detail({
           )}
           <h3>Payment receipts</h3>
           {s.payments.length ? (
-            s.payments.map((p: Row) => (
-              <button
-                className="secondary"
-                key={p.id}
-                onClick={() =>
-                  a.run(async () => {
-                    const url = URL.createObjectURL(
-                      await api("staff/receipts/" + p.id),
-                    );
-                    const link = document.createElement("a");
-                    link.href = url;
-                    link.download = "receipt-" + p.id + ".pdf";
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 10000);
-                  })
-                }
-              >
-                {money(p.amount)} · Download PDF
-              </button>
-            ))
+            <div className="receipt-list">
+              {s.payments.map((p: Row) => (
+                <div className="receipt-row" key={p.id}>
+                  <span className="receipt-amount">
+                    <strong>{money(p.amount)}</strong>
+                    <small>{title(p.method)}</small>
+                  </span>
+                  <div className="receipt-actions">
+                    <button
+                      type="button"
+                      disabled={a.busy}
+                      onClick={() => openReceipt(p)}
+                    >
+                      <Eye size={16} /> View receipt
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={a.busy}
+                      onClick={() =>
+                        a.run(async () => {
+                          const url = URL.createObjectURL(
+                            await api("staff/receipts/" + p.id),
+                          );
+                          downloadBlobUrl(url, p.id);
+                          setTimeout(() => URL.revokeObjectURL(url), 10000);
+                        })
+                      }
+                    >
+                      <Download size={16} /> Download PDF
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
             <p>No payments recorded.</p>
+          )}
+          {preview && (
+            <div
+              className="receipt-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Payment receipt preview"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) closePreview();
+              }}
+            >
+              <div className="receipt-modal">
+                <div className="receipt-modal-head">
+                  <div>
+                    <strong>Payment receipt</strong>
+                    <small>{money(preview.amount)}</small>
+                  </div>
+                  <div className="receipt-modal-actions">
+                    <a
+                      className="button secondary"
+                      href={preview.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink size={15} /> Open in tab
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => downloadBlobUrl(preview.url, preview.id)}
+                    >
+                      <Download size={15} /> Download PDF
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary receipt-modal-close"
+                      aria-label="Close receipt preview"
+                      onClick={closePreview}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                </div>
+                <iframe
+                  className="receipt-modal-frame"
+                  src={preview.url}
+                  title="Payment receipt preview"
+                />
+              </div>
+            </div>
           )}
           <h3>Tracking history</h3>
           {s.events.map((e: Row) => (
