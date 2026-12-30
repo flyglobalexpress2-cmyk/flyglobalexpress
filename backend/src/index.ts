@@ -197,7 +197,7 @@ app.post("/api/track", limit(30), async (q, r) => {
     eta: s.eta,
     partner: s.partner?.name,
     awb: s.awb,
-    trackingUrl: s.partner?.trackingUrl,
+    trackingUrl: s.trackingUrl || s.partner?.trackingUrl,
     events: s.events,
   });
 });

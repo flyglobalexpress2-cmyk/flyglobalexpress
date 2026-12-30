@@ -669,12 +669,70 @@ function Detail({
             {money(balance(s))} outstanding
           </p>
           <p>
-            Partner {s.partner?.name || "unassigned"} · AWB {s.awb || "pending"}{" "}
-            · Cost {s.cost === null ? "pending" : money(s.cost)} · Gross profit{" "}
-            {s.cost === null
-              ? "pending"
-              : money(Number(s.price) - Number(s.cost))}
+            Partner <b>{s.partner?.name || "unassigned"}</b> · AWB{" "}
+            <b>{s.awb || "pending"}</b>
+            {(s.trackingUrl || s.partner?.trackingUrl) && (
+              <>
+                {" "}
+                ·{" "}
+                <a
+                  href={s.trackingUrl || s.partner.trackingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Tracking link ↗
+                </a>
+              </>
+            )}
           </p>
+          <details>
+            <summary>
+              {s.partner
+                ? "Edit partner, AWB & tracking link"
+                : "Assign partner, AWB & tracking link"}
+            </summary>
+            <Form
+              key={[s.partnerId, s.awb, s.trackingUrl].join("|")}
+              initial={{
+                partnerId: s.partnerId || "",
+                awb: s.awb || "",
+                trackingUrl: s.trackingUrl || "",
+              }}
+              button="Save partner & tracking"
+              spec={[
+                [
+                  "partnerId",
+                  "Courier partner",
+                  "select",
+                  (partners.data || [])
+                    .filter(
+                      (c: Row) =>
+                        (c.active &&
+                          c.services.some((t: Row) => t.id === s.serviceId)) ||
+                        c.id === s.partnerId,
+                    )
+                    .map((c: Row) => [c.id, c.name]),
+                ],
+                ["awb", "Partner AWB / tracking number"],
+                [
+                  "trackingUrl",
+                  "Tracking link (optional HTTPS — blank uses partner default)",
+                  "optional",
+                ],
+              ]}
+              save={(p) =>
+                post(
+                  "assignment",
+                  {
+                    partnerId: p.partnerId,
+                    awb: p.awb.trim(),
+                    trackingUrl: p.trackingUrl?.trim() || "",
+                  },
+                  "PUT",
+                )
+              }
+            />
+          </details>
           <details>
             <summary>Update tracking number ({s.tracking || "not set"})</summary>
             <Form
@@ -687,43 +745,6 @@ function Detail({
               }
             />
           </details>
-          {s.status === "BOOKED" && (
-            <details>
-              <summary>Assign carrier and enter costs</summary>
-              <Form
-                initial={{
-                  partnerId: s.partnerId,
-                  awb: s.awb,
-                  cost: s.cost || "0",
-                  eta: s.eta?.slice(0, 10),
-                }}
-                spec={[
-                  [
-                    "partnerId",
-                    "Courier partner",
-                    "select",
-                    (partners.data || [])
-                      .filter(
-                        (c: Row) =>
-                          c.active &&
-                          c.services.some((t: Row) => t.id === s.serviceId),
-                      )
-                      .map((c: Row) => [c.id, c.name]),
-                  ],
-                  ["awb", "Partner AWB"],
-                  ["cost", "Carrier charge (INR)", "number"],
-                  ["eta", "Estimated delivery (YYYY-MM-DD)", "optional"],
-                ]}
-                save={(p) =>
-                  post(
-                    "assignment",
-                    { ...p, cost: String(p.cost), eta: p.eta || undefined },
-                    "PUT",
-                  )
-                }
-              />
-            </details>
-          )}
           {balance(s) > 0 && (
             <details>
               <summary>Record payment</summary>

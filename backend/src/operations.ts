@@ -1,13 +1,11 @@
 import { Router } from "express";
 import { Method, Status } from "@prisma/client";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 import { z } from "zod";
 import { db, quote, tx } from "./core.js";
 import { booking, short, assert, next, D, amount } from "./domain.js";
+import { renderReceipt } from "./receipt.js";
 export const ops = Router();
 const pay = z.object({
   amount,
@@ -236,7 +234,10 @@ ops.put("/bookings/:id/assignment", async (req, res) => {
     .object({
       partnerId: short,
       awb: short,
-      cost: amount,
+      trackingUrl: z
+        .union([z.string().trim().url().startsWith("https://"), z.literal("")])
+        .optional(),
+      cost: amount.optional(),
       eta: z.string().date().optional(),
     })
     .parse(req.body);
@@ -245,18 +246,35 @@ ops.put("/bookings/:id/assignment", async (req, res) => {
       const s = await t.shipment.findUniqueOrThrow({
         where: { id: req.params.id },
       });
-      assert(s.status === "BOOKED", 409, "Assign the partner before dispatch.");
+      assert(
+        s.review === "APPROVED",
+        409,
+        "Confirm the booking before assigning a partner.",
+      );
       const partner = await t.courierPartner.findFirst({
         where: {
           id: p.partnerId,
-          active: true,
-          services: { some: { id: s.serviceId } },
+          ...(p.partnerId === s.partnerId
+            ? {}
+            : { active: true, services: { some: { id: s.serviceId } } }),
         },
       });
       assert(partner, 422, "Select an active partner supporting this service.");
+      const trackingUrl =
+        p.trackingUrl !== undefined
+          ? p.trackingUrl.trim() || null
+          : undefined;
       return t.shipment.update({
         where: { id: s.id },
-        data: { ...p, eta: p.eta ? new Date(p.eta) : null },
+        data: {
+          partnerId: p.partnerId,
+          awb: p.awb,
+          ...(trackingUrl !== undefined ? { trackingUrl } : {}),
+          ...(p.cost !== undefined ? { cost: p.cost } : {}),
+          ...(p.eta !== undefined
+            ? { eta: p.eta ? new Date(p.eta) : null }
+            : {}),
+        },
       });
     }),
   );
@@ -302,41 +320,61 @@ ops.post("/bookings/:id/events", async (req, res) => {
   );
 });
 ops.get("/receipts/:id", async (req, res) => {
-  const p = await db.payment.findUniqueOrThrow({
-    where: { id: req.params.id },
-  });
+  const [p, settings] = await Promise.all([
+    db.payment.findUniqueOrThrow({
+      where: { id: req.params.id },
+      include: {
+        actor: { select: { name: true } },
+        shipment: {
+          include: {
+            service: { select: { name: true } },
+            partner: { select: { name: true } },
+          },
+        },
+      },
+    }),
+    db.businessSettings.findUnique({ where: { id: 1 } }),
+  ]);
   const r = p.receipt as Record<string, string>;
+  const details = booking.parse(p.shipment.details);
+  const total = new D(r.total || p.shipment.price || 0);
+  const balance = new D(r.balance || 0);
+  const previouslyPaid = D.max(0, total.sub(balance).sub(p.amount));
   res.type("pdf").attachment("receipt-" + p.id + ".pdf");
-  const doc = new PDFDocument({ margin: 55 });
+  const doc = new PDFDocument({ size: "A4", margin: 42 });
   doc.pipe(res);
-  const dir = path.dirname(fileURLToPath(import.meta.url));
-  const logoPath = [
-    path.resolve(dir, "../assets/logo.png"),
-    path.resolve(process.cwd(), "assets/logo.png"),
-  ].find((f) => existsSync(f));
-  if (logoPath) {
-    doc.image(logoPath, { width: 150 }).moveDown(0.75);
-  }
-  doc
-    .fontSize(23)
-    .text(r.business)
-    .fontSize(11)
-    .text(r.address)
-    .moveDown(2)
-    .fontSize(18)
-    .text("Payment receipt")
-    .moveDown()
-    .fontSize(12);
-  for (const line of [
-    "Receipt " + p.id,
-    "Issued " + p.createdAt.toISOString(),
-    "Customer: " + r.customer,
-    "Tracking: " + r.tracking,
-    "Method: " + p.method,
-    "Shipment price: INR " + r.total,
-    "Received: INR " + p.amount.toFixed(2),
-    "Remaining: INR " + r.balance,
-  ])
-    doc.text(line).moveDown(0.5);
+  renderReceipt(doc, {
+    id: p.id,
+    createdAt: p.createdAt,
+    method: p.method,
+    amount: p.amount.toFixed(2),
+    total: total.toFixed(2),
+    previouslyPaid: previouslyPaid.toFixed(2),
+    balance: balance.toFixed(2),
+    business: settings?.name || r.business || "FlyGlobalExpress",
+    address: settings?.address || r.address || "",
+    phone: settings?.phone || "",
+    email: settings?.email || "",
+    hours: settings?.hours || "",
+    tracking: p.shipment.tracking || r.tracking || "—",
+    service: p.shipment.service.name,
+    origin: details.origin,
+    originPostal: details.originPostal,
+    destination: details.destination,
+    postal: details.postal,
+    country: details.country,
+    sender: details.sender,
+    senderPhone: details.senderPhone,
+    senderAddress: details.senderAddress,
+    receiver: details.receiver,
+    receiverPhone: details.receiverPhone,
+    receiverAddress: details.receiverAddress,
+    contents: details.contents,
+    weight: String(details.weight),
+    dimensions: [details.length, details.width, details.height].join(" × "),
+    partner: p.shipment.partner?.name,
+    awb: p.shipment.awb,
+    receivedBy: p.actor.name,
+  });
   doc.end();
 });

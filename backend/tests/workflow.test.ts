@@ -215,6 +215,40 @@ test("PostgreSQL courier lifecycle, public privacy and staff permissions", async
         },
         staff,
       );
+      const customUrl = "https://www.fedex.com/fedextrack/?trknbr=" + tag;
+      assert.equal(
+        (
+          await request(
+            endpoint + "assignment",
+            "PUT",
+            {
+              partnerId: partner.id,
+              awb: tag,
+              trackingUrl: "http://insecure.example.test",
+            },
+            staff,
+          )
+        ).status,
+        422,
+      );
+      await good(
+        endpoint + "assignment",
+        "PUT",
+        { partnerId: partner.id, awb: tag + "-2", trackingUrl: customUrl },
+        staff,
+      );
+      const midTrack = await good("track", "POST", { tracking: s.tracking });
+      assert.equal(midTrack.awb, tag + "-2");
+      assert.equal(midTrack.trackingUrl, customUrl);
+      await good(
+        endpoint + "assignment",
+        "PUT",
+        { partnerId: partner.id, awb: tag, trackingUrl: "" },
+        staff,
+      );
+      const resetTrack = await good("track", "POST", { tracking: s.tracking });
+      assert.equal(resetTrack.awb, tag);
+      assert.equal(resetTrack.trackingUrl, "https://example.test/track");
     }
   }
   const tracking = await good("track", "POST", { tracking: s.tracking });

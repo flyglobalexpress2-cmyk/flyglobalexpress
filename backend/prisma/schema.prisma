@@ -118,6 +118,7 @@ model Shipment {
   partnerId   String?
   partner     CourierPartner? @relation(fields: [partnerId], references: [id])
   awb         String?
+  trackingUrl String?
   details     Json
   price       Decimal?        @db.Decimal(12, 2)
   snapshot    Json?
