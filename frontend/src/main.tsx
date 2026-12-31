@@ -29,6 +29,7 @@ import {
 } from "./Public";
 const Admin = lazy(() => import("./Admin").then((m) => ({ default: m.Admin })));
 import { Coverage } from "./Coverage";
+import { Seo } from "./Seo";
 import "./style.css";
 function AdminRedirect() {
   useEffect(() => {
@@ -118,12 +119,15 @@ function App() {
   }, [message]);
   if (!catalogData)
     return (
-      <main className="wrap section">
-        <Loading error={catalogError} />
-        {catalogError && (
-          <button onClick={() => loadCatalog(false)}>Retry connection</button>
-        )}
-      </main>
+      <>
+        <Seo catalog={null} session={session} />
+        <main className="wrap section">
+          <Loading error={catalogError} />
+          {catalogError && (
+            <button onClick={() => loadCatalog(false)}>Retry connection</button>
+          )}
+        </main>
+      </>
     );
   return (
     <Ctx.Provider
@@ -135,6 +139,7 @@ function App() {
         reload: () => loadCatalog(true),
       }}
     >
+      <Seo catalog={catalogData} session={session} />
       <Routes>
         {isAdminHost ? (
           <>
