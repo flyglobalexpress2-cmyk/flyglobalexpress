@@ -3329,3 +3329,18 @@ footer a:hover {
     height: 92vh;
   }
 }
+
+.readonly-field {
+  background: var(--soft);
+  color: var(--navy);
+  font-weight: 600;
+  cursor: default;
+}
+.volumetric-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 18px;
+  margin: 12px 0;
+  font-size: 0.94rem;
+}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import {
   api,
@@ -30,6 +30,19 @@ export const fields: Record<string, string> = {
   height: "Height (cm)",
   instructions: "Special instructions",
 };
+export const VOLUMETRIC_DIVISOR = 5000;
+export function calcVolumetric(
+  length: unknown,
+  width: unknown,
+  height: unknown,
+): number | null {
+  const l = Number(length),
+    w = Number(width),
+    h = Number(height);
+  if (!(l > 0 && w > 0 && h > 0) || !Number.isFinite(l * w * h)) return null;
+  return (l * w * h) / VOLUMETRIC_DIVISOR;
+}
+export const formatKg = (n: number) => Number(n.toFixed(2)).toString();
 const groups = [
   ["origin", "originPostal", "country", "destination", "postal"],
   [
@@ -68,6 +81,16 @@ export function Booking({
   const isQuote = mode === "quote",
     edit = mode === "edit",
     staff = mode === "walk" || edit;
+  const volumetric = calcVolumetric(v.length, v.width, v.height);
+  const actual = Number(v.weight);
+  const chargeable =
+    volumetric !== null && actual > 0
+      ? Math.max(actual, volumetric)
+      : volumetric !== null
+        ? volumetric
+        : actual > 0
+          ? actual
+          : null;
   const names = isQuote
     ? [
         "name",
@@ -162,8 +185,14 @@ export function Booking({
                 "QUOTE REQUEST",
                 `Service: ${serviceName}`,
                 `Route: ${v.origin} (${v.originPostal}) → ${v.destination} (${v.postal}, ${String(v.country || "").toUpperCase()})`,
-                `Weight: ${v.weight} kg`,
+                `Actual weight: ${v.weight} kg`,
                 `Dimensions: ${dims}`,
+                volumetric !== null
+                  ? `Volumetric weight: ${formatKg(volumetric)} kg (L × W × H ÷ ${VOLUMETRIC_DIVISOR})`
+                  : "",
+                chargeable !== null
+                  ? `Chargeable weight: ${formatKg(chargeable)} kg`
+                  : "",
                 v.instructions?.trim() ? `Notes: ${v.instructions.trim()}` : "",
               ]
                 .filter(Boolean)
@@ -197,40 +226,69 @@ export function Booking({
       >
         <div className="formgrid">
           {names.map((n) => (
-            <Field
-              key={n}
-              name={n}
-              label={
-                isQuote && n === "instructions"
-                  ? "Contents / notes (optional)"
-                  : isQuote && ["length", "width", "height"].includes(n)
-                    ? `${fields[n]} (optional)`
-                    : fields[n]
-              }
-              value={v[n]}
-              change={change}
-              required={
-                n !== "instructions" &&
-                !(isQuote && ["length", "width", "height"].includes(n))
-              }
-              type={
-                ["length", "width", "height", "weight"].includes(n)
-                  ? "number"
-                  : n.includes("Address") || n === "instructions"
-                    ? "textarea"
-                    : n.endsWith("Phone")
-                      ? "tel"
-                      : "text"
-              }
-              options={
-                n === "serviceId"
-                  ? catalog.services.map((s: Row) => [s.id, s.name])
-                  : undefined
-              }
-              placeholder={n === "country" ? "IN, US, GB…" : undefined}
-            />
+            <Fragment key={n}>
+              <Field
+                name={n}
+                label={
+                  isQuote && n === "instructions"
+                    ? "Contents / notes (optional)"
+                    : isQuote && ["length", "width", "height"].includes(n)
+                      ? `${fields[n]} (optional)`
+                      : fields[n]
+                }
+                value={v[n]}
+                change={change}
+                required={
+                  n !== "instructions" &&
+                  !(isQuote && ["length", "width", "height"].includes(n))
+                }
+                type={
+                  ["length", "width", "height", "weight"].includes(n)
+                    ? "number"
+                    : n.includes("Address") || n === "instructions"
+                      ? "textarea"
+                      : n.endsWith("Phone")
+                        ? "tel"
+                        : "text"
+                }
+                options={
+                  n === "serviceId"
+                    ? catalog.services.map((s: Row) => [s.id, s.name])
+                    : undefined
+                }
+                placeholder={n === "country" ? "IN, US, GB…" : undefined}
+              />
+              {n === "height" && (
+                <label>
+                  Volumetric weight (kg) — L × W × H ÷ {VOLUMETRIC_DIVISOR}
+                  <input
+                    type="text"
+                    readOnly
+                    tabIndex={-1}
+                    className="readonly-field"
+                    value={
+                      volumetric !== null ? `${formatKg(volumetric)} kg` : ""
+                    }
+                    placeholder="Auto-calculated from L × W × H"
+                  />
+                </label>
+              )}
+            </Fragment>
           ))}
         </div>
+        {(isQuote || step === 2) && volumetric !== null && (
+          <div className="estimate volumetric-note">
+            <span>
+              <strong>Volumetric:</strong> {formatKg(volumetric)} kg ({v.length}{" "}
+              × {v.width} × {v.height} ÷ {VOLUMETRIC_DIVISOR})
+            </span>
+            {chargeable !== null && (
+              <span>
+                <strong>Chargeable weight:</strong> {formatKg(chargeable)} kg
+              </span>
+            )}
+          </div>
+        )}
         {!isQuote && step === 3 && (
           <dl>
             {Object.entries(fields)
@@ -245,6 +303,14 @@ export function Booking({
                   </dd>
                 </div>
               ))}
+            <div>
+              <dt>Volumetric weight (L × W × H ÷ {VOLUMETRIC_DIVISOR})</dt>
+              <dd>{volumetric !== null ? `${formatKg(volumetric)} kg` : "—"}</dd>
+            </div>
+            <div>
+              <dt>Chargeable weight</dt>
+              <dd>{chargeable !== null ? `${formatKg(chargeable)} kg` : "—"}</dd>
+            </div>
           </dl>
         )}
         <Feedback error={a.error} />

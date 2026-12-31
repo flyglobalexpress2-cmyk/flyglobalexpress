@@ -47,7 +47,12 @@ import {
   useOffice,
 } from "./shared";
 import { Coverage } from "./Coverage";
-import { Booking } from "./Booking";
+import {
+  Booking,
+  calcVolumetric,
+  formatKg,
+  VOLUMETRIC_DIVISOR,
+} from "./Booking";
 type Spec = [string, string, string?, [string, string][]?];
 function Form({
   spec,
@@ -553,6 +558,9 @@ function Detail({
     refresh();
   };
   const p = s.details;
+  const vol = calcVolumetric(p.length, p.width, p.height);
+  const chargeable =
+    vol !== null ? Math.max(Number(p.weight) || 0, vol) : Number(p.weight) || 0;
   return (
     <section className="panel detail">
       <button className="back-link" onClick={close}>
@@ -621,6 +629,11 @@ function Detail({
             " kg · " +
             [p.length, p.width, p.height].join(" × ") +
             " cm",
+          "Volumetric weight":
+            vol !== null
+              ? `${formatKg(vol)} kg (${p.length} × ${p.width} × ${p.height} ÷ ${VOLUMETRIC_DIVISOR})`
+              : "—",
+          "Chargeable weight": `${formatKg(chargeable)} kg`,
           Instructions: p.instructions || "—",
         }).map(([k, val]) => (
           <div key={k}>
