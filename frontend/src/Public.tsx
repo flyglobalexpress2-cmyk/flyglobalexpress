@@ -171,6 +171,22 @@ export function Layout() {
       catalog: { business: b },
     } = useOffice();
   const hasTopbar = Boolean(b.phone || b.email || b.address || b.whatsapp);
+  useEffect(() => {
+    if (!open) return;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") set(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
   return (
     <div className={hasTopbar ? "public-site has-topbar" : "public-site"}>
       <header className="public-header">
@@ -216,19 +232,40 @@ export function Layout() {
         <div className="wrap nav">
           <Brand />
           <button
-            aria-label="Toggle navigation"
+            type="button"
+            aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
             aria-controls="public-navigation"
             className="mobile"
             onClick={() => set(!open)}
           >
-            {open ? <X /> : <Menu />}
+            {open ? <X size={22} /> : <Menu size={22} />}
           </button>
+          {open && (
+            <div
+              className="public-menu-backdrop"
+              aria-hidden="true"
+              onClick={() => set(false)}
+            />
+          )}
           <nav
             id="public-navigation"
             className={open ? "open" : ""}
-            onClick={() => set(false)}
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a")) set(false);
+            }}
           >
+            <div className="public-drawer-head">
+              <Brand />
+              <button
+                type="button"
+                className="public-drawer-close"
+                aria-label="Close menu"
+                onClick={() => set(false)}
+              >
+                <X size={22} />
+              </button>
+            </div>
             {[
               ["Services", "services"],
               ["Check ZIP/PIN", "zipcode"],

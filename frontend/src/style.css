@@ -1330,15 +1330,18 @@ footer a:hover {
 .top-contact-bar a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   color: #e5ebf9;
   white-space: nowrap;
   font-weight: 500;
+  line-height: 1;
 }
 .top-contact-bar a svg,
 .top-contact-office svg {
   color: var(--amber);
   flex: none;
+  display: block;
+  transform: translateY(-0.5px);
 }
 .top-contact-bar a:hover {
   color: #ffcf80;
@@ -1561,6 +1564,10 @@ footer a:hover {
     box-shadow: 0 7px 18px #10213e12;
   }
 }
+.public-drawer-head,
+.public-menu-backdrop {
+  display: none;
+}
 @media (max-width: 780px) {
   .public-site {
     --nav-height: 62px;
@@ -1573,19 +1580,117 @@ footer a:hover {
     height: 40px;
     max-width: 165px;
   }
-  .public-header nav.open {
-    max-height: calc(100dvh - var(--header-height));
-    overflow: auto;
-    gap: 4px;
-    border-radius: 0 0 12px 12px;
-    box-shadow: 0 12px 20px #10213e24;
+  .public-header .mobile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid var(--line-light);
+    color: var(--navy);
   }
-  .public-header nav a {
-    padding: 10px 12px;
-    border-radius: 6px;
+  .public-header .mobile:hover,
+  .public-header .mobile[aria-expanded="true"] {
+    background: var(--soft);
+    border-color: var(--line);
+    color: var(--primary-deep);
+  }
+  .public-menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 33, 62, 0.38);
+    z-index: 40;
+  }
+  .public-header nav {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #ffffff;
+    border: 0;
+    border-radius: 0;
+    padding: 0 18px 24px;
+    gap: 6px;
+    box-shadow: none;
+    transform: translateX(100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.24s ease, visibility 0.24s ease;
+    z-index: 50;
+  }
+  .public-header nav.open {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .public-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--nav-height);
+    flex-shrink: 0;
+    margin: 0 -18px 12px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--line-light);
+    background: #ffffff;
+  }
+  .public-drawer-head .brand img {
+    height: 40px;
+    max-width: 165px;
+  }
+  .public-drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid var(--line-light);
+    color: var(--navy);
+  }
+  .public-drawer-close:hover {
+    background: var(--soft);
+    color: var(--primary-deep);
+  }
+  .public-header nav > a:not(.navbutton) {
+    padding: 11px 16px;
+    border-radius: 8px;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .public-header nav > a:not(.navbutton):hover {
+    background: var(--canvas);
+    color: var(--navy);
   }
   .public-header nav > a:not(.navbutton).active {
     background: var(--soft);
+    color: var(--primary-deep);
+    font-weight: 650;
   }
   .public-header nav > a:not(.navbutton)::after {
     display: none;
@@ -1594,12 +1699,20 @@ footer a:hover {
     display: block;
     left: 0;
     right: auto;
-    top: 8px;
-    bottom: 8px;
+    top: 9px;
+    bottom: 9px;
     width: 3px;
     height: auto;
+    border-radius: 0 3px 3px 0;
     background: var(--primary);
     transform: none;
+  }
+  .public-header nav > .navbutton {
+    margin-top: auto;
+    justify-content: center;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 15px;
   }
   .public-site .hero.wrap {
     position: relative;
@@ -3343,4 +3456,469 @@ footer a:hover {
   gap: 8px 18px;
   margin: 12px 0;
   font-size: 0.94rem;
+}
+
+.office-drawer-head,
+.office-menu-backdrop {
+  display: none;
+}
+/* Mobile refinements for admin/office portal */
+@media (max-width: 780px) {
+  .office {
+    --office-nav-height: 56px;
+    font-size: 15px;
+    overflow-x: clip;
+  }
+  .office aside {
+    height: var(--office-nav-height);
+    padding: 0 14px;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
+    overflow: visible;
+    background: #ffffff;
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+    z-index: 20;
+  }
+  .office aside .brand {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    background: transparent;
+    min-width: 0;
+    font-size: 15px;
+    color: var(--navy);
+  }
+  .office aside .brand:hover {
+    background: transparent;
+    color: var(--navy);
+  }
+  .office aside .brand img {
+    height: 34px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    width: auto;
+    max-width: 138px;
+    object-fit: contain;
+  }
+  .office aside .office-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid var(--line-light);
+    color: var(--navy);
+  }
+  .office aside .office-menu-toggle:hover,
+  .office aside .office-menu-toggle[aria-expanded="true"] {
+    background: var(--soft);
+    border-color: var(--line);
+    color: var(--primary-deep);
+  }
+  .office-menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 33, 62, 0.38);
+    z-index: 25;
+  }
+  .office-links {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #ffffff;
+    padding: 0 14px 24px;
+    gap: 4px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: translateX(100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 0.24s ease, visibility 0.24s ease;
+    z-index: 30;
+  }
+  .office-links.expanded {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 14px 24px;
+    background: #ffffff;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .office-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--office-nav-height);
+    flex-shrink: 0;
+    margin: 0 -14px 10px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--line-light);
+    background: #ffffff;
+  }
+  .office aside .office-drawer-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid var(--line-light);
+    color: var(--navy);
+  }
+  .office aside .office-drawer-close:hover {
+    background: var(--soft);
+    color: var(--primary-deep);
+  }
+  .office aside .office-links > small {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 4px 12px 6px;
+    margin: 0;
+  }
+  .office-links > a {
+    font-size: 15px;
+    font-weight: 550;
+    padding: 11px 12px;
+    gap: 11px;
+    border-radius: 8px;
+    color: var(--ink);
+  }
+  .office-links > a:hover {
+    background: var(--canvas);
+    color: var(--navy);
+  }
+  .office-links > a.current {
+    background: var(--soft);
+    color: var(--primary-deep);
+    font-weight: 650;
+  }
+  .office aside .office-links > button {
+    margin-top: auto;
+    padding: 10px 14px;
+    font-size: 14.5px;
+    font-weight: 600;
+    justify-content: center;
+    background: #ffffff;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+  }
+  .office aside .office-links > button:hover {
+    background: #fef2f2;
+    color: #7f1d1d;
+    border-color: #fca5a5;
+  }
+  .desk {
+    padding: 0 14px 28px;
+    min-width: 0;
+  }
+  .office-header {
+    top: var(--office-nav-height);
+    margin: 0 -14px 14px;
+    padding: 10px 14px;
+    gap: 2px 12px;
+    align-items: center;
+  }
+  .office-header h1 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+  .office-header small {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .office label,
+  .office button {
+    font-size: 15px;
+  }
+  .office button {
+    min-height: 42px;
+    padding: 9px 14px;
+  }
+  .office input,
+  .office select,
+  .office textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .office .panel {
+    padding: 16px;
+    border-radius: 12px;
+  }
+  .office .panel h2 {
+    font-size: 20px;
+  }
+  .office .panel h3 {
+    font-size: 17px;
+  }
+  .workspace-shortcut {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  .workspace-shortcut h2 {
+    font-size: 19px;
+  }
+  .workspace-shortcut .button {
+    width: 100%;
+    justify-content: center;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .office .metrics > div {
+    padding: 12px 13px;
+    min-width: 0;
+    border-radius: 10px;
+  }
+  .office .metrics small {
+    font-size: 12.5px;
+    display: block;
+    line-height: 1.3;
+  }
+  .office .metrics h2 {
+    font-size: clamp(19px, 5.2vw, 25px);
+    margin: 6px 0 0;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .desk .split {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .office .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .office .toolbar input,
+  .office .toolbar select,
+  .office .toolbar button {
+    max-width: none;
+    width: 100%;
+  }
+  .office .records-table tr {
+    padding: 14px;
+    margin: 10px 0;
+    gap: 6px 10px;
+  }
+  .office .status-pill {
+    font-size: 12.5px;
+    padding: 3px 10px;
+  }
+  .office .track-action {
+    justify-content: center;
+  }
+  .office .manage-table,
+  .office .coverage-table {
+    background: none;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .office .manage-table table,
+  .office .manage-table tbody,
+  .office .coverage-table table,
+  .office .coverage-table tbody {
+    display: block;
+  }
+  .office .coverage-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .office .manage-table tr,
+  .office .coverage-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+    margin: 10px 0;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    padding: 14px;
+    background: #ffffff;
+  }
+  .office .manage-table td,
+  .office .coverage-table td {
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .office .manage-table td:first-child {
+    grid-column: 1 / -1;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .office .manage-table td:nth-child(2) {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .office .manage-table td:nth-child(3) {
+    justify-self: end;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary-deep);
+  }
+  .office .manage-table td:last-child,
+  .office .coverage-table td:last-child {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+  .office .manage-table td:last-child button,
+  .office .coverage-table td:last-child button {
+    width: 100%;
+  }
+  .office .coverage-table td:nth-child(1) {
+    font-weight: 700;
+  }
+  .office .coverage-table td:nth-child(2) {
+    font-weight: 600;
+    justify-self: end;
+  }
+  .office .coverage-table td:nth-child(3) {
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .office .coverage-table td:nth-child(4) {
+    justify-self: end;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .detail-heading {
+    gap: 8px;
+  }
+  .office .detail-heading h2 {
+    font-size: 20px;
+    line-height: 1.25;
+  }
+  .tracking-editor {
+    padding: 14px;
+    margin: 14px 0 20px;
+  }
+  .tracking-editor h3 {
+    font-size: 18px;
+    gap: 8px;
+  }
+  .office .tracking-editor label,
+  .office .tracking-editor input,
+  .office .tracking-editor select {
+    font-size: 16px;
+  }
+  .office .detail .actions {
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .office .detail .actions button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .office .detail .panel {
+    padding: 14px;
+    margin: 12px 0;
+  }
+  .office .detail details {
+    padding: 10px 12px;
+    margin: 10px 0;
+  }
+  .office .detail details summary {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .office .formgrid {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .office .panel dl > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    padding: 9px 0;
+  }
+  .office .panel dt {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .office .panel dd {
+    font-size: 14.5px;
+    overflow-wrap: anywhere;
+  }
+  .desk :is(input, select, textarea, button, summary, a) {
+    scroll-margin-top: 120px;
+  }
+  .office .panel-head-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .office .panel-head-row button {
+    width: 100%;
+    justify-content: center;
+  }
+  .account-card {
+    padding: 14px;
+  }
+  .account-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .account-actions {
+    width: 100%;
+  }
+  .account-actions button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .receipt-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .receipt-actions {
+    width: 100%;
+  }
+  .receipt-actions button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }

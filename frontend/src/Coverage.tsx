@@ -163,7 +163,7 @@ function Rules({ version, changed }: { version: number; changed: () => void }) {
       <h2>Configured destinations</h2>
       <Feedback error={a.error} />
       {data.length ? (
-        <div className="tablewrap">
+        <div className="tablewrap coverage-table">
           <table>
             <thead>
               <tr>

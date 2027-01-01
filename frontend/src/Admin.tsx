@@ -109,6 +109,22 @@ export function Admin() {
     [v, bump] = useState(0),
     [menuOpen, setMenuOpen] = useState(false);
   const refresh = () => bump((n) => n + 1);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
   if (!session)
     return (
       <div className="wrap narrow section">
@@ -160,45 +176,60 @@ export function Admin() {
   return (
     <div className="office">
       <aside>
-        {isAdminHost ? (
-          <a
-            className="brand"
-            href={publicSiteUrl}
-            aria-label={catalog.business.name}
-          >
-            {catalog.business.logo ? (
-              <img src={catalog.business.logo} alt={catalog.business.name} />
-            ) : (
-              <>
-                <Boxes /> {catalog.business.name}
-              </>
-            )}
-          </a>
-        ) : (
-          <Link className="brand" to="/" aria-label={catalog.business.name}>
-            {catalog.business.logo ? (
-              <img src={catalog.business.logo} alt={catalog.business.name} />
-            ) : (
-              <>
-                <Boxes /> {catalog.business.name}
-              </>
-            )}
-          </Link>
-        )}
+        <div className="brand">
+          {catalog.business.logo ? (
+            <img src={catalog.business.logo} alt={catalog.business.name} />
+          ) : (
+            <>
+              <Boxes /> {catalog.business.name}
+            </>
+          )}
+        </div>
         <button
+          type="button"
           className="office-menu-toggle"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-controls="office-navigation"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          {menuOpen ? <X size={20} /> : <Menu size={20} />} Menu
+          {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
+        {menuOpen && (
+          <div
+            className="office-menu-backdrop"
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+          />
+        )}
         <div
           id="office-navigation"
           className={menuOpen ? "office-links expanded" : "office-links"}
           role="navigation"
           aria-label="Office navigation"
         >
+          <div className="office-drawer-head">
+            <div className="brand">
+              {catalog.business.logo ? (
+                <img
+                  src={catalog.business.logo}
+                  alt={catalog.business.name}
+                />
+              ) : (
+                <>
+                  <Boxes /> {catalog.business.name}
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              className="office-drawer-close"
+              aria-label="Close menu"
+              onClick={() => setMenuOpen(false)}
+            >
+              <X size={22} />
+            </button>
+          </div>
           <small>OFFICE WORKSPACE</small>
           {menu.map(([id, label, Icon]) => {
             const I = Icon as typeof Boxes;
@@ -1281,7 +1312,7 @@ function Manage({
           <button onClick={() => set("new")}>Add partner</button>
         )}
       </div>
-      <div className="tablewrap">
+      <div className="tablewrap manage-table">
         <table>
           <tbody>
             {data

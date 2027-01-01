@@ -320,7 +320,17 @@ app.use(((e, q, r, n) => {
     return r.status(422).json({
       error: e.issues.map((i) => i.path.join(".") + " " + i.message).join("; "),
     });
+  if (e instanceof Prisma.PrismaClientInitializationError) {
+    return r.status(503).json({
+      error: "Database is temporarily unavailable. Please try again shortly.",
+    });
+  }
   if (e instanceof Prisma.PrismaClientKnownRequestError) {
+    if (e.code.startsWith("P10")) {
+      return r.status(503).json({
+        error: "Database is temporarily unavailable. Please try again shortly.",
+      });
+    }
     const missing = e.code === "P2025";
     return r.status(missing ? 404 : 409).json({
       error: missing
